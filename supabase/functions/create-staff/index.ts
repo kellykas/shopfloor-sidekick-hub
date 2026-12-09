@@ -51,9 +51,18 @@ Deno.serve(async (req) => {
   if (!/^\S+@\S+\.\S+$/.test(email)) return json({ error: "Enter a valid email" }, 400);
   if (password.length < 8) return json({ error: "Password must be at least 8 characters" }, 400);
 
-  // 4. Add the invite first. The sign-up trigger gives the staff role when the user is created.
-  const { error: inviteErr } = await admin.from("staff_invites").upsert({ email }, { onConflict: "email" });
-  if (inviteErr) return json({ error: inviteErr.message }, 500);
+  // 4. Add the invite first, if there is none yet. The sign-up trigger gives the staff role when the user is created.
+  const { data: existingInvite, error: existingErr } = await admin
+    .from("staff_invites")
+    .select("email")
+    .eq("email", email)
+    .maybeSingle();
+  if (existingErr) return json({ error: existingErr.message }, 500);
+  const addedInvite = !existingInvite;
+  if (addedInvite) {
+    const { error: inviteErr } = await admin.from("staff_invites").insert({ email });
+    if (inviteErr) return json({ error: inviteErr.message }, 500);
+  }
 
   // 5. Create the user with a password. Skip the confirmation email.
   const { data: created, error: createErr } = await admin.auth.admin.createUser({
@@ -62,7 +71,7 @@ Deno.serve(async (req) => {
     email_confirm: true,
   });
   if (createErr) {
-    await admin.from("staff_invites").delete().eq("email", email);
+    if (addedInvite) await admin.from("staff_invites").delete().eq("email", email);
     return json({ error: createErr.message }, 400);
   }
 
