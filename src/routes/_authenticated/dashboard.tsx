@@ -79,11 +79,12 @@ function Dashboard() {
       <section className="grid gap-6 lg:grid-cols-2">
         <div className="rounded-lg border bg-card p-5">
           <h2 className="font-semibold">Sales, last 7 days</h2>
-          <div className="mt-4 flex h-40 items-end gap-2">
+          <div className="mt-4 flex h-48 items-end gap-2">
             {week.map((d) => (
-              <div key={d.key} className="flex flex-1 flex-col items-center gap-1">
-                <div className="w-full rounded-t bg-primary" style={{ height: `${(d.total / weekMax) * 100}%`, minHeight: d.total > 0 ? "4px" : "0" }} title={formatMoney(d.total)} />
-                <span className="text-xs text-muted-foreground">{d.label}</span>
+              <div key={d.key} className="flex h-full flex-1 flex-col justify-end gap-1">
+                <span className="truncate text-center font-mono text-[10px] text-muted-foreground">{d.total > 0 ? formatMoney(d.total) : ""}</span>
+                <div className="w-full rounded-t bg-primary" style={{ height: `${(d.total / weekMax) * 100}%`, minHeight: d.total > 0 ? "4px" : "0" }} />
+                <span className="text-center text-xs text-muted-foreground">{d.label}</span>
               </div>
             ))}
           </div>
