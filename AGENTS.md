@@ -33,3 +33,4 @@ use the editor.
 - Staff pages live under src/routes/_authenticated (client-only gate); data is read in the browser via Supabase with RLS. Why: session lives in browser storage.
 - Sales are recorded only through the `record_sale` database function so stock decrements atomically. Why: avoids overselling.
 - Shared query options and money/stock helpers live in src/lib/store.ts. Why: one source for cache keys.
+- Access to shop data requires the `staff` role (public.user_roles via has_role); first account becomes `admin`; admins invite staff by email in staff_invites. Why: any Google account can sign in.

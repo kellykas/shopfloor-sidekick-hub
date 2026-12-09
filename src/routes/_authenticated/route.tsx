@@ -1,5 +1,5 @@
 import { createFileRoute, Link, Outlet, redirect, useNavigate, useRouteContext } from "@tanstack/react-router";
-import { LayoutDashboard, Package, ShoppingCart, Receipt, LogOut } from "lucide-react";
+import { Users, LayoutDashboard, Package, ShoppingCart, Receipt, LogOut } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/_authenticated")({
@@ -7,7 +7,10 @@ export const Route = createFileRoute("/_authenticated")({
   beforeLoad: async () => {
     const { data } = await supabase.auth.getUser();
     if (!data.user) throw redirect({ to: "/auth" });
-    return { user: data.user };
+    const { data: isStaff } = await supabase.rpc("claim_staff_invite");
+    const { data: roles } = await supabase.from("user_roles").select("role").eq("user_id", data.user.id);
+    const isAdmin = (roles ?? []).some((r) => r.role === "admin");
+    return { user: data.user, isStaff: isStaff === true, isAdmin };
   },
   component: Layout,
 });
@@ -21,13 +24,27 @@ const nav = [
 
 function Layout() {
   const navigate = useNavigate();
-  const { queryClient, user } = useRouteContext({ from: "/_authenticated" });
+  const { queryClient, user, isStaff, isAdmin } = useRouteContext({ from: "/_authenticated" });
   async function signOut() {
     await queryClient.cancelQueries();
     queryClient.clear();
     await supabase.auth.signOut();
     navigate({ to: "/auth", replace: true });
   }
+  if (!isStaff) {
+    return (
+      <main className="grid min-h-screen place-items-center bg-sidebar px-4">
+        <div className="max-w-sm rounded-lg bg-card p-8 text-center">
+          <h1 className="text-2xl font-bold">Waiting for access</h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            You're signed in as {user.email}. Ask the shop owner to add this email to the staff list, then reload.
+          </p>
+          <button onClick={signOut} className="mt-6 text-sm font-medium text-primary underline">Sign out</button>
+        </div>
+      </main>
+    );
+  }
+  const links = isAdmin ? [...nav, { to: "/staff", label: "Staff", icon: Users } as const] : nav;
   return (
     <div className="min-h-screen md:grid md:grid-cols-[14rem_minmax(0,1fr)]">
       <aside className="flex flex-col bg-sidebar text-sidebar-foreground md:min-h-screen">
@@ -36,7 +53,7 @@ function Layout() {
           <p className="truncate font-mono text-[11px] text-sidebar-foreground/60">{user.email}</p>
         </div>
         <nav className="flex gap-1 overflow-x-auto px-3 pb-3 md:flex-col">
-          {nav.map(({ to, label, icon: Icon }) => (
+          {links.map(({ to, label, icon: Icon }) => (
             <Link
               key={to}
               to={to}
