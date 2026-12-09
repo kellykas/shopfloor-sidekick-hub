@@ -29,7 +29,7 @@ function Staff() {
       const { data, error } = await supabase.functions.invoke("manage-staff", { body: { action: "list" } });
       if (error) throw await functionError(error);
       if (data?.error) throw new Error(data.error);
-      return (data.accounts ?? []) as { id: string; email: string; name: string }[];
+      return (data.accounts ?? []) as { id: string; email: string; name: string; role: "admin" | "staff" }[];
     },
   });
 
@@ -89,16 +89,21 @@ function Staff() {
         {(accounts.data ?? []).map((a) => (
           <li key={a.id} className="flex items-center justify-between p-3 text-sm">
             <span className="truncate">{a.name ? `${a.name} (${a.email})` : a.email}</span>
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={remove.isPending}
-              onClick={() => {
-                if (window.confirm(`Remove ${a.email}? They will no longer be able to sign in.`)) remove.mutate(a.id);
-              }}
-            >
-              Remove
-            </Button>
+            <span className="flex items-center gap-3">
+              <span className="rounded-full bg-muted px-2 py-0.5 text-xs capitalize">{a.role}</span>
+              {a.role === "staff" && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={remove.isPending}
+                  onClick={() => {
+                    if (window.confirm(`Remove ${a.email}? They will no longer be able to sign in.`)) remove.mutate(a.id);
+                  }}
+                >
+                  Remove
+                </Button>
+              )}
+            </span>
           </li>
         ))}
         {accounts.isSuccess && accounts.data.length === 0 && (

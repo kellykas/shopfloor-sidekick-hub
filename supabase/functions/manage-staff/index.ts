@@ -46,24 +46,25 @@ Deno.serve(async (req) => {
     return json({ error: "Invalid request" }, 400);
   }
 
-  // 3. List staff accounts (people with the staff role).
+  // 3. List every account that has a role, with its role (admin or staff).
   if (body.action === "list") {
-    const { data: staffRows, error: staffErr } = await admin
+    const { data: roleRows, error: roleRowsErr } = await admin
       .from("user_roles")
-      .select("user_id")
-      .eq("role", "staff");
-    if (staffErr) return json({ error: staffErr.message }, 500);
-    const staffIds = new Set((staffRows ?? []).map((r) => r.user_id));
+      .select("user_id, role");
+    if (roleRowsErr) return json({ error: roleRowsErr.message }, 500);
+    const isAdmin = new Set((roleRows ?? []).filter((r) => r.role === "admin").map((r) => r.user_id));
+    const isStaff = new Set((roleRows ?? []).filter((r) => r.role === "staff").map((r) => r.user_id));
 
     const { data: list, error: listErr } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
     if (listErr) return json({ error: listErr.message }, 500);
 
     const accounts = list.users
-      .filter((u) => staffIds.has(u.id))
+      .filter((u) => isAdmin.has(u.id) || isStaff.has(u.id))
       .map((u) => ({
         id: u.id,
         email: u.email ?? "",
         name: (u.user_metadata?.full_name as string | undefined) ?? "",
+        role: isAdmin.has(u.id) ? "admin" : "staff",
       }))
       .sort((a, b) => a.email.localeCompare(b.email));
     return json({ accounts });
