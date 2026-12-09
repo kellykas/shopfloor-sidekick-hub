@@ -20,6 +20,15 @@ function Sales() {
     queryKey: ["current_user_id"],
     queryFn: async () => (await supabase.auth.getUser()).data.user?.id ?? null,
   }).data;
+  const names = useQuery({
+    queryKey: ["staff_display_names"],
+    queryFn: async () => {
+      // Added by the staff_display_names SQL function. Falls back to IDs if missing.
+      const { data, error } = await supabase.rpc("staff_display_names" as never);
+      if (error) return new Map<string, string>();
+      return new Map((data as { user_id: string; display_name: string }[]).map((r) => [r.user_id, r.display_name]));
+    },
+  }).data;
   const [day, setDay] = useState(todayKey());
   const total = sales.reduce((a, s) => a + Number(s.total), 0);
 
@@ -72,7 +81,7 @@ function Sales() {
                 <div className="flex items-start justify-between gap-4">
                   <div>
                     <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">{staffId === me ? "You" : "Staff"}</p>
-                    <p className="mt-1 font-semibold">{staffId === me ? "Your sales" : staffId.slice(0, 8)}</p>
+                    <p className="mt-1 font-semibold">{names?.get(staffId) ?? staffId.slice(0, 8)}</p>
                   </div>
                   <div className="text-right">
                     <p className="font-mono text-2xl font-semibold">{formatMoney(staffTotal)}</p>
