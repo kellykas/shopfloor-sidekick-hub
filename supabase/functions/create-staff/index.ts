@@ -75,10 +75,5 @@ Deno.serve(async (req) => {
     return json({ error: createErr.message }, 400);
   }
 
-  // 6. Make sure the staff role is set, even if the trigger did not run.
-  await admin
-    .from("user_roles")
-    .upsert({ user_id: created.user.id, role: "staff" }, { onConflict: "user_id,role" });
-
   return json({ ok: true, email });
 });
