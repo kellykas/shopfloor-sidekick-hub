@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -12,17 +12,8 @@ export const Route = createFileRoute("/_authenticated/staff")({
 });
 
 function Staff() {
-  const qc = useQueryClient();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const invites = useQuery({
-    queryKey: ["staff_invites"],
-    queryFn: async () => {
-      const { data, error } = await supabase.from("staff_invites").select("*").order("created_at");
-      if (error) throw error;
-      return data;
-    },
-  }).data ?? [];
 
   // Creates the sign-in on the server. The staff member can sign in at once.
   const create = useMutation({
@@ -39,15 +30,9 @@ function Staff() {
     onSuccess: () => {
       setEmail("");
       setPassword("");
-      qc.invalidateQueries({ queryKey: ["staff_invites"] });
       toast.success("Staff account created. Send them their email and password.");
     },
     onError: (e) => toast.error(e.message),
-  });
-
-  const remove = useMutation({
-    mutationFn: async (e: string) => { const { error } = await supabase.from("staff_invites").delete().eq("email", e); if (error) throw error; },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["staff_invites"] }),
   });
 
   return (
@@ -69,15 +54,6 @@ function Staff() {
         <Input type="text" placeholder="Password (at least 8 characters)" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
         <Button type="submit" className="w-full" disabled={create.isPending}>Create staff account</Button>
       </form>
-      <ul className="divide-y rounded-lg border bg-card">
-        {invites.map((i) => (
-          <li key={i.email} className="flex items-center justify-between p-3 text-sm">
-            <span className="truncate">{i.email}</span>
-            <Button variant="ghost" size="sm" onClick={() => remove.mutate(i.email)}>Remove</Button>
-          </li>
-        ))}
-        {invites.length === 0 && <li className="p-4 text-sm text-muted-foreground">No staff added yet.</li>}
-      </ul>
     </div>
   );
 }
