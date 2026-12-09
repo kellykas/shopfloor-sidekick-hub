@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -11,9 +11,27 @@ export const Route = createFileRoute("/_authenticated/staff")({
   component: Staff,
 });
 
+// Reads the error text the server sent back, if any.
+async function functionError(error: { message: string; context?: unknown }) {
+  const ctx = error.context as { json?: () => Promise<{ error?: string }> } | undefined;
+  const body = await ctx?.json?.().catch(() => undefined);
+  return new Error(body?.error ?? error.message);
+}
+
 function Staff() {
+  const qc = useQueryClient();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+
+  const accounts = useQuery({
+    queryKey: ["staff_accounts"],
+    queryFn: async () => {
+      const { data, error } = await supabase.functions.invoke("manage-staff", { body: { action: "list" } });
+      if (error) throw await functionError(error);
+      if (data?.error) throw new Error(data.error);
+      return (data.accounts ?? []) as { id: string; email: string; name: string }[];
+    },
+  });
 
   // Creates the sign-in on the server. The staff member can sign in at once.
   const create = useMutation({
@@ -21,16 +39,29 @@ function Staff() {
       const { data, error } = await supabase.functions.invoke("create-staff", {
         body: { email: email.trim(), password },
       });
-      if (error) {
-        const msg = await error.context?.json?.().then((b: { error?: string }) => b.error).catch(() => undefined);
-        throw new Error(msg ?? error.message);
-      }
+      if (error) throw await functionError(error);
       if (data?.error) throw new Error(data.error);
     },
     onSuccess: () => {
       setEmail("");
       setPassword("");
+      qc.invalidateQueries({ queryKey: ["staff_accounts"] });
       toast.success("Staff account created. Send them their email and password.");
+    },
+    onError: (e) => toast.error(e.message),
+  });
+
+  const remove = useMutation({
+    mutationFn: async (userId: string) => {
+      const { data, error } = await supabase.functions.invoke("manage-staff", {
+        body: { action: "delete", userId },
+      });
+      if (error) throw await functionError(error);
+      if (data?.error) throw new Error(data.error);
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["staff_accounts"] });
+      toast.success("Staff account removed.");
     },
     onError: (e) => toast.error(e.message),
   });
@@ -54,6 +85,27 @@ function Staff() {
         <Input type="text" placeholder="Password (at least 8 characters)" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
         <Button type="submit" className="w-full" disabled={create.isPending}>Create staff account</Button>
       </form>
+      <ul className="divide-y rounded-lg border bg-card">
+        {(accounts.data ?? []).map((a) => (
+          <li key={a.id} className="flex items-center justify-between p-3 text-sm">
+            <span className="truncate">{a.name ? `${a.name} (${a.email})` : a.email}</span>
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={remove.isPending}
+              onClick={() => {
+                if (window.confirm(`Remove ${a.email}? They will no longer be able to sign in.`)) remove.mutate(a.id);
+              }}
+            >
+              Remove
+            </Button>
+          </li>
+        ))}
+        {accounts.isSuccess && accounts.data.length === 0 && (
+          <li className="p-4 text-sm text-muted-foreground">No staff added yet.</li>
+        )}
+        {accounts.isError && <li className="p-4 text-sm text-destructive">{(accounts.error as Error).message}</li>}
+      </ul>
     </div>
   );
 }
