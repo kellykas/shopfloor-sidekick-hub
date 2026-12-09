@@ -1,21 +1,96 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { formatMoney, salesQuery } from "@/lib/store";
+import { supabase } from "@/integrations/supabase/client";
+import { Input } from "@/components/ui/input";
 
 export const Route = createFileRoute("/_authenticated/sales")({
   head: () => ({ meta: [{ title: "Sales — Counter" }] }),
   component: Sales,
 });
 
+// Local calendar day as YYYY-MM-DD.
+const dayKey = (iso: string) => new Date(iso).toLocaleDateString("en-CA");
+const todayKey = () => new Date().toLocaleDateString("en-CA");
+
 function Sales() {
   const sales = useQuery(salesQuery).data ?? [];
+  const me = useQuery({
+    queryKey: ["current_user_id"],
+    queryFn: async () => (await supabase.auth.getUser()).data.user?.id ?? null,
+  }).data;
+  const [day, setDay] = useState(todayKey());
   const total = sales.reduce((a, s) => a + Number(s.total), 0);
+
+  const daySales = sales.filter((s) => dayKey(s.created_at) === day);
+  const dayTotal = daySales.reduce((a, s) => a + Number(s.total), 0);
+  const byStaff = new Map<string, typeof sales>();
+  for (const s of daySales) {
+    const k = s.created_by ?? "unknown";
+    byStaff.set(k, [...(byStaff.get(k) ?? []), s]);
+  }
+
   return (
     <div className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <h1 className="text-3xl font-bold tracking-tight">Sales history</h1>
         <p className="font-mono text-sm text-muted-foreground">{sales.length} sales · {formatMoney(total)}</p>
       </header>
+
+      <section className="space-y-6">
+        <header className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h2 className="text-2xl font-bold tracking-tight">Daily report</h2>
+            <p className="text-sm text-muted-foreground">What each person sold on the day.</p>
+          </div>
+          <Input type="date" className="w-auto" value={day} onChange={(e) => setDay(e.target.value)} />
+        </header>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <div className="rounded-lg border bg-card p-5">
+            <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">Revenue</p>
+            <p className="mt-2 font-mono text-3xl font-semibold">{formatMoney(dayTotal)}</p>
+          </div>
+          <div className="rounded-lg border bg-card p-5">
+            <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">Sales</p>
+            <p className="mt-2 font-mono text-3xl font-semibold">{daySales.length}</p>
+          </div>
+          <div className="rounded-lg border bg-card p-5">
+            <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">Staff</p>
+            <p className="mt-2 font-mono text-3xl font-semibold">{byStaff.size}</p>
+          </div>
+        </div>
+        <div className="grid gap-4 lg:grid-cols-2">
+          {[...byStaff.entries()].map(([staffId, list]) => {
+            const staffTotal = list.reduce((a, s) => a + Number(s.total), 0);
+            const items = new Map<string, number>();
+            for (const s of list) {
+              for (const i of s.sale_items) items.set(i.product_name, (items.get(i.product_name) ?? 0) + i.quantity);
+            }
+            return (
+              <div key={staffId} className="rounded-lg border bg-card p-5">
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">{staffId === me ? "You" : "Staff"}</p>
+                    <p className="mt-1 font-semibold">{staffId === me ? "Your sales" : staffId.slice(0, 8)}</p>
+                  </div>
+                  <div className="text-right">
+                    <p className="font-mono text-2xl font-semibold">{formatMoney(staffTotal)}</p>
+                    <p className="text-xs text-muted-foreground">{list.length} sales</p>
+                  </div>
+                </div>
+                <ul className="mt-3 divide-y text-sm">
+                  {[...items.entries()].map(([name, qty]) => (
+                    <li key={name} className="flex justify-between py-2"><span className="truncate">{name}</span><span className="font-mono text-muted-foreground">{qty}</span></li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
+          {byStaff.size === 0 && <div className="rounded-lg border bg-card p-5 text-sm text-muted-foreground lg:col-span-2">No sales on this day.</div>}
+        </div>
+      </section>
+
       <div className="space-y-3">
         {sales.map((s) => (
           <details key={s.id} className="rounded-lg border bg-card p-4">

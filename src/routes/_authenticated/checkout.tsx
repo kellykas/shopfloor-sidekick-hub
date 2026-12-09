@@ -68,6 +68,7 @@ function Checkout() {
             </button>
           ))}
           {products.length === 0 && <p className="col-span-full text-sm text-muted-foreground">Add products in Inventory to start selling.</p>}
+          {products.length > 0 && shown.length === 0 && <p className="col-span-full text-sm text-muted-foreground">No product matches "{q}".</p>}
         </div>
       </section>
       <aside className="h-fit rounded-lg border bg-card p-5 lg:sticky lg:top-8">
