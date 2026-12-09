@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 
 export const Route = createFileRoute("/_authenticated/inventory")({
   head: () => ({ meta: [{ title: "Inventory — Counter" }] }),
+  validateSearch: (s: Record<string, unknown>) => ({ q: typeof s["q"] === "string" ? s["q"] : "" }),
   component: Inventory,
 });
 
@@ -21,7 +22,8 @@ const empty: Form = { name: "", sku: "", category: "General", price: "", cost: "
 function Inventory() {
   const qc = useQueryClient();
   const products = useQuery(productsQuery).data ?? [];
-  const [q, setQ] = useState("");
+  const { q: initialQ } = Route.useSearch();
+  const [q, setQ] = useState(initialQ);
   const [editing, setEditing] = useState<Product | "new" | null>(null);
   const [form, setForm] = useState<Form>(empty);
 

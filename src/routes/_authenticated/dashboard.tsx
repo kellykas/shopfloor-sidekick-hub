@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
 import { formatMoney, isLowStock, productsQuery, salesQuery } from "@/lib/store";
 import { Button } from "@/components/ui/button";
 
@@ -18,14 +19,46 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
   );
 }
 
+// Revenue for each of the last 7 days, oldest first.
+function last7Days(sales: { created_at: string; total: number | string }[]) {
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date();
+    d.setDate(d.getDate() - (6 - i));
+    return { label: d.toLocaleDateString(undefined, { weekday: "short" }), key: d.toDateString(), total: 0 };
+  });
+  for (const s of sales) {
+    const day = days.find((d) => d.key === new Date(s.created_at).toDateString());
+    if (day) day.total += Number(s.total);
+  }
+  return days;
+}
+
 function Dashboard() {
   const products = useQuery(productsQuery).data ?? [];
   const sales = useQuery(salesQuery).data ?? [];
+  const staffCount = useQuery({
+    queryKey: ["staff_accounts"],
+    queryFn: async () => {
+      const { data, error } = await supabase.functions.invoke("manage-staff", { body: { action: "list" } });
+      if (error || data?.error) return null;
+      return (data.accounts as { role: string }[]).filter((a) => a.role === "staff").length;
+    },
+  }).data;
   const today = new Date().toDateString();
   const todays = sales.filter((s) => new Date(s.created_at).toDateString() === today);
   const revenue = todays.reduce((a, s) => a + Number(s.total), 0);
   const low = products.filter(isLowStock);
   const stockValue = products.reduce((a, p) => a + Number(p.cost) * p.stock, 0);
+  const week = last7Days(sales);
+  const weekMax = Math.max(1, ...week.map((d) => d.total));
+  const topProducts = Object.values(
+    sales.flatMap((s) => s.sale_items ?? []).reduce<Record<string, { name: string; qty: number }>>((acc, it) => {
+      const key = it.product_id ?? it.product_name ?? "";
+      acc[key] = acc[key] ?? { name: it.product_name ?? "Unknown", qty: 0 };
+      acc[key].qty += Number(it.quantity ?? 0);
+      return acc;
+    }, {}),
+  ).sort((a, b) => b.qty - a.qty).slice(0, 5);
 
   return (
     <div className="space-y-8">
@@ -41,8 +74,35 @@ function Dashboard() {
         <Stat label="Sales today" value={String(todays.length)} />
         <Stat label="Products" value={String(products.length)} />
         <Stat label="Stock value" value={formatMoney(stockValue)} hint="At cost price" />
+        {staffCount !== null && staffCount !== undefined && <Stat label="Staff accounts" value={String(staffCount)} />}
       </div>
       <section className="grid gap-6 lg:grid-cols-2">
+        <div className="rounded-lg border bg-card p-5">
+          <h2 className="font-semibold">Sales, last 7 days</h2>
+          <div className="mt-4 flex h-40 items-end gap-2">
+            {week.map((d) => (
+              <div key={d.key} className="flex flex-1 flex-col items-center gap-1">
+                <div className="w-full rounded-t bg-primary" style={{ height: `${(d.total / weekMax) * 100}%`, minHeight: d.total > 0 ? "4px" : "0" }} title={formatMoney(d.total)} />
+                <span className="text-xs text-muted-foreground">{d.label}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="rounded-lg border bg-card p-5">
+          <h2 className="font-semibold">Top products</h2>
+          {topProducts.length === 0 ? (
+            <p className="mt-3 text-sm text-muted-foreground">No sales yet.</p>
+          ) : (
+            <ul className="mt-3 divide-y">
+              {topProducts.map((p) => (
+                <li key={p.name} className="flex justify-between py-2 text-sm">
+                  <span className="truncate">{p.name}</span>
+                  <span className="font-mono">{p.qty} sold</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
         <div className="rounded-lg border bg-card p-5">
           <h2 className="font-semibold">Running low</h2>
           {low.length === 0 ? (
