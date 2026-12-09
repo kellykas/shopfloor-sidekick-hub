@@ -1,0 +1,59 @@
+import { createFileRoute, Link, Outlet, redirect, useNavigate, useRouteContext } from "@tanstack/react-router";
+import { LayoutDashboard, Package, ShoppingCart, Receipt, LogOut } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+
+export const Route = createFileRoute("/_authenticated")({
+  ssr: false,
+  beforeLoad: async () => {
+    const { data } = await supabase.auth.getUser();
+    if (!data.user) throw redirect({ to: "/auth" });
+    return { user: data.user };
+  },
+  component: Layout,
+});
+
+const nav = [
+  { to: "/dashboard", label: "Overview", icon: LayoutDashboard },
+  { to: "/checkout", label: "Checkout", icon: ShoppingCart },
+  { to: "/inventory", label: "Inventory", icon: Package },
+  { to: "/sales", label: "Sales", icon: Receipt },
+] as const;
+
+function Layout() {
+  const navigate = useNavigate();
+  const { queryClient, user } = useRouteContext({ from: "/_authenticated" });
+  async function signOut() {
+    await queryClient.cancelQueries();
+    queryClient.clear();
+    await supabase.auth.signOut();
+    navigate({ to: "/auth", replace: true });
+  }
+  return (
+    <div className="min-h-screen md:grid md:grid-cols-[14rem_minmax(0,1fr)]">
+      <aside className="flex flex-col bg-sidebar text-sidebar-foreground md:min-h-screen">
+        <div className="px-5 py-5">
+          <p className="text-2xl font-bold tracking-tight">Counter</p>
+          <p className="truncate font-mono text-[11px] text-sidebar-foreground/60">{user.email}</p>
+        </div>
+        <nav className="flex gap-1 overflow-x-auto px-3 pb-3 md:flex-col">
+          {nav.map(({ to, label, icon: Icon }) => (
+            <Link
+              key={to}
+              to={to}
+              className="flex shrink-0 items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-sidebar-foreground/80 hover:bg-sidebar-accent"
+              activeProps={{ className: "bg-sidebar-primary text-sidebar-primary-foreground hover:bg-sidebar-primary" }}
+            >
+              <Icon className="size-4" /> {label}
+            </Link>
+          ))}
+        </nav>
+        <button onClick={signOut} className="mx-3 mb-4 mt-auto hidden items-center gap-3 rounded-md px-3 py-2 text-sm text-sidebar-foreground/70 hover:bg-sidebar-accent md:flex">
+          <LogOut className="size-4" /> Sign out
+        </button>
+      </aside>
+      <main className="min-w-0 p-4 md:p-8">
+        <Outlet />
+      </main>
+    </div>
+  );
+}

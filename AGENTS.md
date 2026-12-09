@@ -28,3 +28,8 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+- Staff pages live under src/routes/_authenticated (client-only gate); data is read in the browser via Supabase with RLS. Why: session lives in browser storage.
+- Sales are recorded only through the `record_sale` database function so stock decrements atomically. Why: avoids overselling.
+- Shared query options and money/stock helpers live in src/lib/store.ts. Why: one source for cache keys.
