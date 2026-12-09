@@ -1,6 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
 import { formatMoney, isLowStock, productsQuery, recentSalesQuery, salesQuery } from "@/lib/store";
 import { Button } from "@/components/ui/button";
 
@@ -37,20 +36,12 @@ function Dashboard() {
   const products = useQuery(productsQuery).data ?? [];
   const sales = useQuery(salesQuery).data ?? [];
   const weekSales = useQuery(recentSalesQuery).data ?? [];
-  const staffCount = useQuery({
-    queryKey: ["staff_accounts"],
-    queryFn: async () => {
-      const { data, error } = await supabase.functions.invoke("manage-staff", { body: { action: "list" } });
-      if (error || data?.error) return null;
-      return (data.accounts as { role: string }[]).filter((a) => a.role === "staff").length;
-    },
-  }).data;
   const today = new Date().toDateString();
   const todays = sales.filter((s) => new Date(s.created_at).toDateString() === today);
   const revenue = todays.reduce((a, s) => a + Number(s.total), 0);
   const low = products.filter(isLowStock);
   const stockValue = products.reduce((a, p) => a + Number(p.cost) * p.stock, 0);
-  const week = last7Days(sales);
+  const week = last7Days(weekSales);
   const weekMax = Math.max(1, ...week.map((d) => d.total));
   const topProducts = Object.values(
     weekSales.flatMap((s) => s.sale_items ?? []).reduce<Record<string, { name: string; qty: number }>>((acc, it) => {
@@ -75,7 +66,6 @@ function Dashboard() {
         <Stat label="Sales today" value={String(todays.length)} />
         <Stat label="Products" value={String(products.length)} />
         <Stat label="Stock value" value={formatMoney(stockValue)} hint="At cost price" />
-        {staffCount !== null && staffCount !== undefined && <Stat label="Staff accounts" value={String(staffCount)} />}
       </div>
       <section className="grid gap-6 lg:grid-cols-2">
         <div className="rounded-lg border bg-card p-5">

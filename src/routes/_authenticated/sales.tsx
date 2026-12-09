@@ -4,6 +4,7 @@ import { useState } from "react";
 import { formatMoney, salesQuery } from "@/lib/store";
 import { supabase } from "@/integrations/supabase/client";
 import { Input } from "@/components/ui/input";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 export const Route = createFileRoute("/_authenticated/sales")({
   head: () => ({ meta: [{ title: "Sales — Counter" }] }),
@@ -21,12 +22,11 @@ function Sales() {
     queryFn: async () => (await supabase.auth.getUser()).data.user?.id ?? null,
   }).data;
   const names = useQuery({
-    queryKey: ["staff_display_names"],
+    queryKey: ["staff_names"],
     queryFn: async () => {
-      // Added by the staff_display_names SQL function. Falls back to IDs if missing.
-      const { data, error } = await supabase.rpc("staff_display_names" as never);
-      if (error) return new Map<string, string>();
-      return new Map((data as { user_id: string; display_name: string }[]).map((r) => [r.user_id, r.display_name]));
+      const { data, error } = await supabase.functions.invoke("manage-staff", { body: { action: "names" } });
+      if (error || data?.error) return new Map<string, { name: string; avatarUrl: string }>();
+      return new Map((data.names as { id: string; name: string; avatarUrl: string }[]).map((n) => [n.id, { name: n.name, avatarUrl: n.avatarUrl }]));
     },
   }).data;
   const [day, setDay] = useState(todayKey());
@@ -79,9 +79,15 @@ function Sales() {
             return (
               <div key={staffId} className="rounded-lg border bg-card p-5">
                 <div className="flex items-start justify-between gap-4">
-                  <div>
-                    <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">{staffId === me ? "You" : "Staff"}</p>
-                    <p className="mt-1 font-semibold">{names?.get(staffId) ?? staffId.slice(0, 8)}</p>
+                  <div className="flex items-center gap-3">
+                    <Avatar>
+                      {names?.get(staffId)?.avatarUrl && <AvatarImage src={names.get(staffId)!.avatarUrl} alt="" />}
+                      <AvatarFallback>{(names?.get(staffId)?.name || "?").slice(0, 1).toUpperCase()}</AvatarFallback>
+                    </Avatar>
+                    <div>
+                      <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">{staffId === me ? "You" : "Staff"}</p>
+                      <p className="mt-1 font-semibold">{names?.get(staffId)?.name || staffId.slice(0, 8)}</p>
+                    </div>
                   </div>
                   <div className="text-right">
                     <p className="font-mono text-2xl font-semibold">{formatMoney(staffTotal)}</p>
