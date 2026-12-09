@@ -40,7 +40,7 @@ function Staff() {
     <div className="max-w-xl space-y-6">
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Staff</h1>
-        <p className="text-sm text-muted-foreground">People who sign in with these Google emails get access to the shop.</p>
+        <p className="text-sm text-muted-foreground">People who sign in with their email and password get access to the shop.</p>
       </div>
       <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); add.mutate(); }}>
         <Input type="email" placeholder="name@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
