@@ -23,6 +23,23 @@ export const productsQuery = queryOptions({
   },
 });
 
+// Sales from the start of the day 6 days ago, so the last 7 days are complete.
+export const recentSalesQuery = queryOptions({
+  queryKey: ["sales", "last7"],
+  queryFn: async () => {
+    const start = new Date();
+    start.setDate(start.getDate() - 6);
+    start.setHours(0, 0, 0, 0);
+    const { data, error } = await supabase
+      .from("sales")
+      .select("*, sale_items(*)")
+      .gte("created_at", start.toISOString())
+      .order("created_at", { ascending: false });
+    if (error) throw error;
+    return data;
+  },
+});
+
 export const salesQuery = queryOptions({
   queryKey: ["sales"],
   queryFn: async () => {

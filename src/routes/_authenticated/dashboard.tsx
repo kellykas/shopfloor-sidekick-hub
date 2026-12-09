@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { formatMoney, isLowStock, productsQuery, salesQuery } from "@/lib/store";
+import { formatMoney, isLowStock, productsQuery, recentSalesQuery, salesQuery } from "@/lib/store";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
@@ -36,6 +36,7 @@ function last7Days(sales: { created_at: string; total: number | string }[]) {
 function Dashboard() {
   const products = useQuery(productsQuery).data ?? [];
   const sales = useQuery(salesQuery).data ?? [];
+  const weekSales = useQuery(recentSalesQuery).data ?? [];
   const staffCount = useQuery({
     queryKey: ["staff_accounts"],
     queryFn: async () => {
@@ -52,7 +53,7 @@ function Dashboard() {
   const week = last7Days(sales);
   const weekMax = Math.max(1, ...week.map((d) => d.total));
   const topProducts = Object.values(
-    sales.flatMap((s) => s.sale_items ?? []).reduce<Record<string, { name: string; qty: number }>>((acc, it) => {
+    weekSales.flatMap((s) => s.sale_items ?? []).reduce<Record<string, { name: string; qty: number }>>((acc, it) => {
       const key = it.product_id ?? it.product_name ?? "";
       acc[key] = acc[key] ?? { name: it.product_name ?? "Unknown", qty: 0 };
       acc[key].qty += Number(it.quantity ?? 0);
