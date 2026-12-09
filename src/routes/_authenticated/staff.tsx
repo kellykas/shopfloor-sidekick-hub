@@ -14,6 +14,7 @@ export const Route = createFileRoute("/_authenticated/staff")({
 function Staff() {
   const qc = useQueryClient();
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const invites = useQuery({
     queryKey: ["staff_invites"],
     queryFn: async () => {
@@ -22,29 +23,51 @@ function Staff() {
       return data;
     },
   }).data ?? [];
-  const add = useMutation({
+
+  // Creates the sign-in on the server. The staff member can sign in at once.
+  const create = useMutation({
     mutationFn: async () => {
-      const e = email.trim().toLowerCase();
-      if (!/^\S+@\S+\.\S+$/.test(e)) throw new Error("Enter a valid email");
-      const { error } = await supabase.from("staff_invites").insert({ email: e });
-      if (error) throw error;
+      const { data, error } = await supabase.functions.invoke("create-staff", {
+        body: { email: email.trim(), password },
+      });
+      if (error) {
+        const msg = await error.context?.json?.().then((b: { error?: string }) => b.error).catch(() => undefined);
+        throw new Error(msg ?? error.message);
+      }
+      if (data?.error) throw new Error(data.error);
     },
-    onSuccess: () => { setEmail(""); qc.invalidateQueries({ queryKey: ["staff_invites"] }); toast.success("Staff email added"); },
+    onSuccess: () => {
+      setEmail("");
+      setPassword("");
+      qc.invalidateQueries({ queryKey: ["staff_invites"] });
+      toast.success("Staff account created. Send them their email and password.");
+    },
     onError: (e) => toast.error(e.message),
   });
+
   const remove = useMutation({
     mutationFn: async (e: string) => { const { error } = await supabase.from("staff_invites").delete().eq("email", e); if (error) throw error; },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["staff_invites"] }),
   });
+
   return (
     <div className="max-w-xl space-y-6">
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Staff</h1>
-        <p className="text-sm text-muted-foreground">People who sign in with their email and password get access to the shop.</p>
+        <p className="text-sm text-muted-foreground">Create a sign-in for a staff member. Send them their email and password.</p>
       </div>
-      <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); add.mutate(); }}>
+      <form
+        className="space-y-3 rounded-lg border bg-card p-5"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!/^\S+@\S+\.\S+$/.test(email.trim())) { toast.error("Enter a valid email"); return; }
+          if (password.length < 8) { toast.error("Password must be at least 8 characters"); return; }
+          create.mutate();
+        }}
+      >
         <Input type="email" placeholder="name@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
-        <Button type="submit" disabled={add.isPending}>Add</Button>
+        <Input type="text" placeholder="Password (at least 8 characters)" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
+        <Button type="submit" className="w-full" disabled={create.isPending}>Create staff account</Button>
       </form>
       <ul className="divide-y rounded-lg border bg-card">
         {invites.map((i) => (
