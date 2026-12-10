@@ -1,12 +1,13 @@
 import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
+import { locale } from "@/lib/i18n";
 
 export type Product = Database["public"]["Tables"]["products"]["Row"];
 export type CartLine = { product: Product; quantity: number };
 
 export const formatMoney = (n: number) =>
-  new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(n);
+  new Intl.NumberFormat(locale, { style: "currency", currency: "USD" }).format(n);
 
 export const cartTotal = (lines: CartLine[]) =>
   lines.reduce((sum, l) => sum + Number(l.product.price) * l.quantity, 0);

@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { t } from "@/lib/i18n";
 
 // Reads a picture file as base64, for the server.
 function readFile(file: File): Promise<string> {
@@ -32,7 +33,7 @@ function StaffRow({ account, onSaved, onRemove }: { account: { id: string; email
     onSuccess: () => {
       setFile(null);
       onSaved();
-      toast.success("Saved.");
+      toast.success(t.saved);
     },
     onError: (e) => toast.error(e.message),
   });
@@ -50,9 +51,9 @@ function StaffRow({ account, onSaved, onRemove }: { account: { id: string; email
           <span className="rounded-full bg-muted px-2 py-0.5 text-xs capitalize">{account.role}</span>
           {account.role === "staff" && (
             <Button variant="ghost" size="sm" onClick={() => {
-              if (window.confirm(`Remove ${account.email}? They will no longer be able to sign in.`)) onRemove(account.id);
+              if (window.confirm(t.removeConfirm(account.email))) onRemove(account.id);
             }}>
-              Remove
+              {t.remove}
             </Button>
           )}
         </span>
@@ -62,13 +63,13 @@ function StaffRow({ account, onSaved, onRemove }: { account: { id: string; email
           className="flex flex-wrap items-center gap-2"
           onSubmit={(e) => {
             e.preventDefault();
-            if (!name.trim()) { toast.error("Enter a name"); return; }
+            if (!name.trim()) { toast.error(t.enterName); return; }
             save.mutate();
           }}
         >
-          <Input className="w-48" placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} />
+          <Input className="w-48" placeholder={t.nameField} value={name} onChange={(e) => setName(e.target.value)} />
           <Input className="w-56" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-          <Button type="submit" size="sm" disabled={save.isPending}>Save</Button>
+          <Button type="submit" size="sm" disabled={save.isPending}>{t.save}</Button>
         </form>
       )}
     </li>
@@ -118,7 +119,7 @@ function Staff() {
       setEmail("");
       setPassword("");
       qc.invalidateQueries({ queryKey: ["staff_accounts"] });
-      toast.success("Staff account created. Send them their email and password.");
+      toast.success(t.staffCreated);
     },
     onError: (e) => toast.error(e.message),
   });
@@ -133,7 +134,7 @@ function Staff() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["staff_accounts"] });
-      toast.success("Staff account removed.");
+      toast.success(t.staffRemoved);
     },
     onError: (e) => toast.error(e.message),
   });
@@ -142,27 +143,27 @@ function Staff() {
     <div className="max-w-xl space-y-6">
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Staff</h1>
-        <p className="text-sm text-muted-foreground">Create a sign-in for a staff member. Send them their email and password.</p>
+        <p className="text-sm text-muted-foreground">{t.staffIntro}</p>
       </div>
       <form
         className="space-y-3 rounded-lg border bg-card p-5"
         onSubmit={(e) => {
           e.preventDefault();
-          if (!/^\S+@\S+\.\S+$/.test(email.trim())) { toast.error("Enter a valid email"); return; }
-          if (password.length < 8) { toast.error("Password must be at least 8 characters"); return; }
+          if (!/^\S+@\S+\.\S+$/.test(email.trim())) { toast.error(t.validEmail); return; }
+          if (password.length < 8) { toast.error(t.passwordTooShort); return; }
           create.mutate();
         }}
       >
         <Input type="email" placeholder="name@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
-        <Input type="text" placeholder="Password (at least 8 characters)" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
-        <Button type="submit" className="w-full" disabled={create.isPending}>Create staff account</Button>
+        <Input type="text" placeholder={t.passwordPlaceholder} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
+        <Button type="submit" className="w-full" disabled={create.isPending}>{t.createStaffAccount}</Button>
       </form>
       <ul className="divide-y rounded-lg border bg-card">
         {(accounts.data ?? []).map((a) => (
           <StaffRow key={a.id} account={a} onRemove={(id) => remove.mutate(id)} onSaved={() => qc.invalidateQueries({ queryKey: ["staff_accounts"] })} />
         ))}
         {accounts.isSuccess && accounts.data.length === 0 && (
-          <li className="p-4 text-sm text-muted-foreground">No staff added yet.</li>
+          <li className="p-4 text-sm text-muted-foreground">{t.noStaffYet}</li>
         )}
         {accounts.isError && <li className="p-4 text-sm text-destructive">{(accounts.error as Error).message}</li>}
       </ul>

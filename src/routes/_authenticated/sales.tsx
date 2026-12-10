@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { formatMoney, salesQuery } from "@/lib/store";
+import { locale, t } from "@/lib/i18n";
 import { supabase } from "@/integrations/supabase/client";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -43,29 +44,29 @@ function Sales() {
   return (
     <div className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="text-3xl font-bold tracking-tight">Sales history</h1>
-        <p className="font-mono text-sm text-muted-foreground">{sales.length} sales · {formatMoney(total)}</p>
+        <h1 className="text-3xl font-bold tracking-tight">{t.salesHistory}</h1>
+        <p className="font-mono text-sm text-muted-foreground">{t.salesSummary(sales.length, formatMoney(total))}</p>
       </header>
 
       <section className="space-y-6">
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h2 className="text-2xl font-bold tracking-tight">Daily report</h2>
-            <p className="text-sm text-muted-foreground">What each person sold on the day.</p>
+            <h2 className="text-2xl font-bold tracking-tight">{t.dailyReport}</h2>
+            <p className="text-sm text-muted-foreground">{t.dailyReportHint}</p>
           </div>
           <Input type="date" className="w-auto" value={day} onChange={(e) => setDay(e.target.value)} />
         </header>
         <div className="grid gap-4 sm:grid-cols-3">
           <div className="rounded-lg border bg-card p-5">
-            <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">Revenue</p>
+            <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">{t.revenue}</p>
             <p className="mt-2 font-mono text-3xl font-semibold">{formatMoney(dayTotal)}</p>
           </div>
           <div className="rounded-lg border bg-card p-5">
-            <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">Sales</p>
+            <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">{t.sales}</p>
             <p className="mt-2 font-mono text-3xl font-semibold">{daySales.length}</p>
           </div>
           <div className="rounded-lg border bg-card p-5">
-            <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">Staff</p>
+            <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">{t.staffCount}</p>
             <p className="mt-2 font-mono text-3xl font-semibold">{byStaff.size}</p>
           </div>
         </div>
@@ -85,13 +86,13 @@ function Sales() {
                       <AvatarFallback>{(names?.get(staffId)?.name || "?").slice(0, 1).toUpperCase()}</AvatarFallback>
                     </Avatar>
                     <div>
-                      <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">{staffId === me ? "You" : "Staff"}</p>
+                      <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">{staffId === me ? t.you : t.staffCount}</p>
                       <p className="mt-1 font-semibold">{names?.get(staffId)?.name || staffId.slice(0, 8)}</p>
                     </div>
                   </div>
                   <div className="text-right">
                     <p className="font-mono text-2xl font-semibold">{formatMoney(staffTotal)}</p>
-                    <p className="text-xs text-muted-foreground">{list.length} sales</p>
+                    <p className="text-xs text-muted-foreground">{t.salesCount(list.length)}</p>
                   </div>
                 </div>
                 <ul className="mt-3 divide-y text-sm">
@@ -102,7 +103,7 @@ function Sales() {
               </div>
             );
           })}
-          {byStaff.size === 0 && <div className="rounded-lg border bg-card p-5 text-sm text-muted-foreground lg:col-span-2">No sales on this day.</div>}
+          {byStaff.size === 0 && <div className="rounded-lg border bg-card p-5 text-sm text-muted-foreground lg:col-span-2">{t.noSalesOnDay}</div>}
         </div>
       </section>
 
@@ -110,7 +111,7 @@ function Sales() {
         {sales.map((s) => (
           <details key={s.id} className="rounded-lg border bg-card p-4">
             <summary className="flex cursor-pointer justify-between gap-4 text-sm">
-              <span>{new Date(s.created_at).toLocaleString()} <span className="ml-2 capitalize text-muted-foreground">{s.payment_method}</span></span>
+              <span>{new Date(s.created_at).toLocaleString(locale)} <span className="ml-2 capitalize text-muted-foreground">{s.payment_method}</span></span>
               <span className="font-mono font-semibold">{formatMoney(Number(s.total))}</span>
             </summary>
             <ul className="mt-3 space-y-1 border-t pt-3 text-sm">
@@ -122,7 +123,7 @@ function Sales() {
             </ul>
           </details>
         ))}
-        {sales.length === 0 && <p className="text-sm text-muted-foreground">No sales recorded yet.</p>}
+        {sales.length === 0 && <p className="text-sm text-muted-foreground">{t.noSalesRecorded}</p>}
       </div>
     </div>
   );

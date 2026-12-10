@@ -2,6 +2,7 @@ import { createFileRoute, Link, Outlet, redirect, useNavigate, useRouteContext }
 import { useState } from "react";
 import { Users, LayoutDashboard, Package, ShoppingCart, Receipt, LogOut } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { t } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
@@ -17,10 +18,10 @@ export const Route = createFileRoute("/_authenticated")({
 });
 
 const nav = [
-  { to: "/dashboard", label: "Overview", icon: LayoutDashboard },
-  { to: "/checkout", label: "Checkout", icon: ShoppingCart },
-  { to: "/inventory", label: "Inventory", icon: Package },
-  { to: "/sales", label: "Sales", icon: Receipt },
+  { to: "/dashboard", label: t.overview, icon: LayoutDashboard },
+  { to: "/checkout", label: t.checkout, icon: ShoppingCart },
+  { to: "/inventory", label: t.inventory, icon: Package },
+  { to: "/sales", label: t.sales, icon: Receipt },
 ] as const;
 
 function Layout() {
@@ -37,16 +38,16 @@ function Layout() {
     return (
       <main className="grid min-h-screen place-items-center bg-sidebar px-4">
         <div className="max-w-sm rounded-lg bg-card p-8 text-center">
-          <h1 className="text-2xl font-bold">Waiting for access</h1>
+          <h1 className="text-2xl font-bold">{t.waitingTitle}</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            You're signed in as {user.email}. Ask the shop owner to add this email to the staff list, then reload.
+            {t.waitingText.split("{email}")[0]}{user.email}{t.waitingText.split("{email}")[1]}
           </p>
-          <button onClick={signOut} className="mt-6 text-sm font-medium text-primary underline">Sign out</button>
+          <button onClick={signOut} className="mt-6 text-sm font-medium text-primary underline">{t.signOut}</button>
         </div>
       </main>
     );
   }
-  const links = isAdmin ? [...nav, { to: "/staff", label: "Staff", icon: Users } as const] : nav;
+  const links = isAdmin ? [...nav, { to: "/staff", label: t.staff, icon: Users } as const] : nav;
   return (
     <div className="min-h-screen md:grid md:grid-cols-[14rem_minmax(0,1fr)]">
       <aside className="flex flex-col bg-sidebar text-sidebar-foreground md:min-h-screen">
@@ -67,7 +68,7 @@ function Layout() {
           ))}
         </nav>
         <button onClick={signOut} className="mx-3 mb-4 mt-auto flex items-center gap-3 rounded-md px-3 py-2 text-sm text-sidebar-foreground/70 hover:bg-sidebar-accent">
-          <LogOut className="size-4" /> Sign out
+          <LogOut className="size-4" /> {t.signOut}
         </button>
       </aside>
       <main className="min-w-0 p-4 md:p-8">
@@ -83,7 +84,7 @@ function Layout() {
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search products…"
+            placeholder={t.searchProducts}
             className="w-full rounded-full border bg-card px-4 py-2 text-sm outline-none focus:ring-2 focus:ring-primary/40"
           />
         </form>

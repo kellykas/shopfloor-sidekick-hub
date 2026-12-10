@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { t } from "@/lib/i18n";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({
@@ -45,7 +46,7 @@ function AuthPage() {
       if (mode === "signin") {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) {
-          setError("Email or password is not correct. Please try again.");
+          setError(t.wrongLogin);
           return;
         }
         navigate({ to: "/dashboard", replace: true });
@@ -58,7 +59,7 @@ function AuthPage() {
         if (data.session) {
           navigate({ to: "/dashboard", replace: true });
         } else {
-          setNotice("Check your email and open the link to finish signing up.");
+          setNotice(t.checkEmail);
         }
       }
     } finally {
@@ -69,13 +70,13 @@ function AuthPage() {
   return (
     <main className="grid min-h-screen place-items-center bg-sidebar px-4">
       <div className="w-full max-w-sm rounded-lg bg-card p-8 shadow-xl">
-        <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">Staff only</p>
+        <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">{t.staffOnly}</p>
         <h1 className="mt-2 text-4xl font-bold tracking-tight">Counter</h1>
-        <p className="mt-2 text-sm text-muted-foreground">Stock, checkout and sales for your shop.</p>
+        <p className="mt-2 text-sm text-muted-foreground">{t.tagline}</p>
 
         <form className="mt-8 space-y-4" onSubmit={submit}>
           <div className="space-y-2">
-            <Label htmlFor="email">Email</Label>
+            <Label htmlFor="email">{t.email}</Label>
             <Input
               id="email"
               type="email"
@@ -86,7 +87,7 @@ function AuthPage() {
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="password">Password</Label>
+            <Label htmlFor="password">{t.password}</Label>
             <Input
               id="password"
               type="password"
@@ -98,7 +99,7 @@ function AuthPage() {
             />
           </div>
           <Button className="w-full" size="lg" type="submit" disabled={busy}>
-            {busy ? "Please wait…" : mode === "signin" ? "Sign in" : "Create account"}
+            {busy ? t.pleaseWait : mode === "signin" ? t.signIn : t.createAccount}
           </Button>
         </form>
 
@@ -114,7 +115,7 @@ function AuthPage() {
             setNotice(null);
           }}
         >
-          {mode === "signin" ? "New here? Create an account" : "Have an account? Sign in"}
+          {mode === "signin" ? t.newHere : t.haveAccount}
         </button>
       </div>
     </main>

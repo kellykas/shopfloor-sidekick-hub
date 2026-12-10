@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
+import { t } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_authenticated/inventory")({
   head: () => ({ meta: [{ title: "Inventory — Counter" }] }),
@@ -35,18 +36,18 @@ function Inventory() {
         stock: Math.max(0, Math.trunc(Number(form.stock) || 0)),
         low_stock_threshold: Math.max(0, Math.trunc(Number(form.low_stock_threshold) || 0)),
       };
-      if (!row.name) throw new Error("Name is required");
+      if (!row.name) throw new Error(t.nameRequired);
       const res = editing && editing !== "new"
         ? await supabase.from("products").update(row).eq("id", editing.id)
         : await supabase.from("products").insert(row);
       if (res.error) throw res.error;
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["products"] }); setEditing(null); toast.success("Product saved"); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["products"] }); setEditing(null); toast.success(t.productSaved); },
     onError: (e) => toast.error(e.message),
   });
   const remove = useMutation({
     mutationFn: async (id: string) => { const { error } = await supabase.from("products").delete().eq("id", id); if (error) throw error; },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["products"] }); setEditing(null); toast.success("Product removed"); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["products"] }); setEditing(null); toast.success(t.productRemoved); },
     onError: (e) => toast.error(e.message),
   });
 
@@ -69,16 +70,16 @@ function Inventory() {
   return (
     <div className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="text-3xl font-bold tracking-tight">Inventory</h1>
+        <h1 className="text-3xl font-bold tracking-tight">{t.inventoryTitle}</h1>
         <div className="flex gap-2">
-          <Input placeholder="Search products" value={q} onChange={(e) => setQ(e.target.value)} className="w-56" />
-          <Button onClick={() => open("new")}>Add product</Button>
+          <Input placeholder={t.searchProducts} value={q} onChange={(e) => setQ(e.target.value)} className="w-56" />
+          <Button onClick={() => open("new")}>{t.addProduct}</Button>
         </div>
       </header>
       <div className="overflow-x-auto rounded-lg border bg-card">
         <table className="w-full text-sm">
           <thead className="bg-muted text-left font-mono text-xs uppercase tracking-wider text-muted-foreground">
-            <tr><th className="p-3">Product</th><th className="p-3">Category</th><th className="p-3 text-right">Price</th><th className="p-3 text-right">Cost</th><th className="p-3 text-right">Stock</th></tr>
+            <tr><th className="p-3">{t.colProduct}</th><th className="p-3">{t.colCategory}</th><th className="p-3 text-right">{t.colPrice}</th><th className="p-3 text-right">{t.colCost}</th><th className="p-3 text-right">{t.colStock}</th></tr>
           </thead>
           <tbody className="divide-y">
             {shown.map((p) => (
@@ -90,23 +91,23 @@ function Inventory() {
                 <td className="p-3 text-right font-mono">{isLowStock(p) ? <Badge variant="destructive">{p.stock}</Badge> : p.stock}</td>
               </tr>
             ))}
-            {shown.length === 0 && <tr><td colSpan={5} className="p-8 text-center text-muted-foreground">No products yet. Add your first one.</td></tr>}
+            {shown.length === 0 && <tr><td colSpan={5} className="p-8 text-center text-muted-foreground">{t.noProductsYet}</td></tr>}
           </tbody>
         </table>
       </div>
       <Dialog open={editing !== null} onOpenChange={(o) => !o && setEditing(null)}>
         <DialogContent>
-          <DialogHeader><DialogTitle>{editing === "new" ? "Add product" : "Edit product"}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{editing === "new" ? t.addProductTitle : t.editProductTitle}</DialogTitle></DialogHeader>
           <form className="grid grid-cols-2 gap-3" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
-            <div className="col-span-2">{field("name", "Name")}</div>
-            {field("sku", "SKU / barcode")}{field("category", "Category")}
-            {field("price", "Selling price", "number")}{field("cost", "Cost price", "number")}
-            {field("stock", "In stock", "number")}{field("low_stock_threshold", "Alert when at or below", "number")}
+            <div className="col-span-2">{field("name", t.fieldName)}</div>
+            {field("sku", t.fieldSku)}{field("category", t.fieldCategory)}
+            {field("price", t.fieldPrice, "number")}{field("cost", t.fieldCost, "number")}
+            {field("stock", t.fieldStock, "number")}{field("low_stock_threshold", t.fieldAlert, "number")}
             <div className="col-span-2 flex justify-between pt-2">
               {editing && editing !== "new" ? (
-                <Button type="button" variant="ghost" className="text-destructive" onClick={() => remove.mutate(editing.id)}>Delete</Button>
+                <Button type="button" variant="ghost" className="text-destructive" onClick={() => remove.mutate(editing.id)}>{t.deleteBtn}</Button>
               ) : <span />}
-              <Button type="submit" disabled={save.isPending}>Save</Button>
+              <Button type="submit" disabled={save.isPending}>{t.save}</Button>
             </div>
           </form>
         </DialogContent>
