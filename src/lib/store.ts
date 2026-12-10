@@ -25,6 +25,7 @@ export const productsQuery = queryOptions({
 });
 
 // Sales from the start of the day 6 days ago, so the last 7 days are complete.
+// Reads only the columns the Overview page uses, to keep the reply small.
 export const recentSalesQuery = queryOptions({
   queryKey: ["sales", "last7"],
   queryFn: async () => {
@@ -33,7 +34,7 @@ export const recentSalesQuery = queryOptions({
     start.setHours(0, 0, 0, 0);
     const { data, error } = await supabase
       .from("sales")
-      .select("*, sale_items(*)")
+      .select("created_at, total, sale_items(product_id, product_name, quantity)")
       .gte("created_at", start.toISOString())
       .order("created_at", { ascending: false });
     if (error) throw error;
@@ -41,6 +42,33 @@ export const recentSalesQuery = queryOptions({
   },
 });
 
+// Totals of today's sales only. No items, so this stays light.
+export const todaySalesQuery = queryOptions({
+  queryKey: ["sales", "today"],
+  queryFn: async () => {
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    const { data, error } = await supabase.from("sales").select("total").gte("created_at", start.toISOString());
+    if (error) throw error;
+    return data;
+  },
+});
+
+// The newest sales for the Overview list. No items.
+export const latestSalesQuery = queryOptions({
+  queryKey: ["sales", "latest"],
+  queryFn: async () => {
+    const { data, error } = await supabase
+      .from("sales")
+      .select("id, created_at, total, payment_method")
+      .order("created_at", { ascending: false })
+      .limit(6);
+    if (error) throw error;
+    return data;
+  },
+});
+
+// Sales history for the Sales page. It has a limit, because a long list is slow to draw on a phone.
 export const salesQuery = queryOptions({
   queryKey: ["sales"],
   queryFn: async () => {
@@ -48,7 +76,7 @@ export const salesQuery = queryOptions({
       .from("sales")
       .select("*, sale_items(*)")
       .order("created_at", { ascending: false })
-      .limit(500);
+      .limit(200);
     if (error) throw error;
     return data;
   },

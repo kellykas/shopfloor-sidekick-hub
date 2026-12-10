@@ -3,17 +3,15 @@ import { useState } from "react";
 import { Users, LayoutDashboard, Package, ShoppingCart, Receipt, LogOut } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { t } from "@/lib/i18n";
-import { isAdminRole } from "@/lib/roles";
+import { clearGate, loadGate } from "@/lib/session";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
+  // The check is cached, so a page change does not wait for three server calls.
   beforeLoad: async () => {
-    const { data } = await supabase.auth.getUser();
-    if (!data.user) throw redirect({ to: "/auth" });
-    const { data: isStaff } = await supabase.rpc("claim_staff_invite");
-    const { data: roles } = await supabase.from("user_roles").select("role").eq("user_id", data.user.id);
-    const isAdmin = (roles ?? []).some((r) => isAdminRole(r.role));
-    return { user: data.user, isStaff: isStaff === true, isAdmin };
+    const gate = await loadGate();
+    if (!gate.user) throw redirect({ to: "/auth" });
+    return { user: gate.user, isStaff: gate.isStaff, isAdmin: gate.isAdmin };
   },
   component: Layout,
 });
@@ -32,6 +30,7 @@ function Layout() {
   async function signOut() {
     await queryClient.cancelQueries();
     queryClient.clear();
+    clearGate();
     await supabase.auth.signOut();
     navigate({ to: "/auth", replace: true });
   }

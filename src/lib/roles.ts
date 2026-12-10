@@ -6,7 +6,7 @@ export type Role = (typeof ROLES)[number];
 // Roles that can open the Staff page.
 export const canManageStaff = (role: Role) => role === "superadmin" || role === "admin";
 
-export const isAdminRole = (role: Role) => role === "superadmin" || role === "admin";
+export const isAdminRole = (role: string) => role === "superadmin" || role === "admin";
 
 // Returns the role with the most power from a list of roles.
 export const topRole = (roles: string[]): Role =>

@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { formatMoney, isLowStock, productsQuery, recentSalesQuery, salesQuery } from "@/lib/store";
+import { formatMoney, isLowStock, latestSalesQuery, productsQuery, recentSalesQuery, todaySalesQuery } from "@/lib/store";
 import { Button } from "@/components/ui/button";
 import { locale, t } from "@/lib/i18n";
 
@@ -35,10 +35,9 @@ function last7Days(sales: { created_at: string; total: number | string }[]) {
 
 function Dashboard() {
   const products = useQuery(productsQuery).data ?? [];
-  const sales = useQuery(salesQuery).data ?? [];
+  const todays = useQuery(todaySalesQuery).data ?? [];
+  const latest = useQuery(latestSalesQuery).data ?? [];
   const weekSales = useQuery(recentSalesQuery).data ?? [];
-  const today = new Date().toDateString();
-  const todays = sales.filter((s) => new Date(s.created_at).toDateString() === today);
   const revenue = todays.reduce((a, s) => a + Number(s.total), 0);
   const low = products.filter(isLowStock);
   const stockValue = products.reduce((a, p) => a + Number(p.cost) * p.stock, 0);
@@ -113,11 +112,11 @@ function Dashboard() {
         </div>
         <div className="rounded-lg border bg-card p-5">
           <h2 className="font-semibold">{t.latestSales}</h2>
-          {sales.length === 0 ? (
+          {latest.length === 0 ? (
             <p className="mt-3 text-sm text-muted-foreground">{t.noSalesYet}</p>
           ) : (
             <ul className="mt-3 divide-y">
-              {sales.slice(0, 6).map((s) => (
+              {latest.map((s) => (
                 <li key={s.id} className="flex justify-between py-2 text-sm">
                   <span className="text-muted-foreground">{new Date(s.created_at).toLocaleString(locale)} · {s.payment_method}</span>
                   <span className="font-mono">{formatMoney(Number(s.total))}</span>

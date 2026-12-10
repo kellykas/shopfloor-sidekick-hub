@@ -20,10 +20,15 @@ function Sales() {
   const sales = useQuery(salesQuery).data ?? [];
   const me = useQuery({
     queryKey: ["current_user_id"],
-    queryFn: async () => (await supabase.auth.getUser()).data.user?.id ?? null,
+    // Reads the saved session, not the network.
+    queryFn: async () => (await supabase.auth.getSession()).data.session?.user.id ?? null,
+    staleTime: Infinity,
   }).data;
   const names = useQuery({
     queryKey: ["staff_names"],
+    // Names and pictures change rarely, so keep them for a while.
+    staleTime: 10 * 60_000,
+    gcTime: 30 * 60_000,
     queryFn: async () => {
       const { data, error } = await supabase.functions.invoke("manage-staff", { body: { action: "names" } });
       if (error || data?.error) return new Map<string, { name: string; avatarUrl: string }>();

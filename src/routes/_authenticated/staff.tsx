@@ -190,6 +190,7 @@ function Staff() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["staff_accounts"] });
+      qc.invalidateQueries({ queryKey: ["staff_names"] });
       toast.success(t.staffRemoved);
     },
     onError: (e) => toast.error(e.message),
@@ -249,7 +250,10 @@ function Staff() {
             account={a}
             callerRole={callerRole}
             onRemove={(id) => remove.mutate(id)}
-            onSaved={() => qc.invalidateQueries({ queryKey: ["staff_accounts"] })}
+            onSaved={() => {
+              qc.invalidateQueries({ queryKey: ["staff_accounts"] });
+              qc.invalidateQueries({ queryKey: ["staff_names"] });
+            }}
           />
         ))}
         {accounts.isSuccess && accounts.data.accounts.length === 0 && (
