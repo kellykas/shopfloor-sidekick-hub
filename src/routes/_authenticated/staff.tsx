@@ -38,6 +38,8 @@ function StaffRow({
   const [file, setFile] = useState<File | null>(null);
   const [role, setRole] = useState<Role>(account.role);
   const editable = !isAdminRole(account.role);
+  // A super admin can remove any other account, including an admin account.
+  const canRemove = editable || callerRole === "superadmin";
 
   const save = useMutation({
     mutationFn: async () => {
@@ -84,7 +86,7 @@ function StaffRow({
               ))}
             </select>
           )}
-          {editable && (
+          {canRemove && (
             <Button
               variant="ghost"
               size="sm"

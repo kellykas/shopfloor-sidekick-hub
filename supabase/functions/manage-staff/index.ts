@@ -105,8 +105,9 @@ Deno.serve(async (req) => {
       .select("role")
       .eq("user_id", targetId);
     if (targetErr) return json({ error: targetErr.message }, 500);
-    if (targetRoles?.some((r) => isAdminRole(r.role))) {
-      return json({ error: "Admin accounts cannot be removed here" }, 403);
+    // Only a super admin may remove an admin or super admin account.
+    if (targetRoles?.some((r) => isAdminRole(r.role)) && !isSuperadmin) {
+      return json({ error: "Only a super admin can remove an admin account" }, 403);
     }
 
     const { error: delErr } = await admin.auth.admin.deleteUser(targetId);
