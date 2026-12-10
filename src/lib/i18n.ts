@@ -104,6 +104,16 @@ const en = {
   saved: "Saved.",
   nameField: "Name",
   noStaffYet: "No staff added yet.",
+  roleLabel: "Role",
+  roleSaved: "Role saved.",
+  roles: {
+    superadmin: "Super admin",
+    admin: "Admin",
+    manager: "Manager",
+    accountant: "Accountant",
+    agent: "Agent",
+    staff: "Staff",
+  } as Record<string, string>,
 };
 
 export type Strings = typeof en;
@@ -208,6 +218,16 @@ const fr: Strings = {
   saved: "Enregistré.",
   nameField: "Nom",
   noStaffYet: "Aucun membre du personnel pour l'instant.",
+  roleLabel: "Rôle",
+  roleSaved: "Rôle enregistré.",
+  roles: {
+    superadmin: "Super administrateur",
+    admin: "Administrateur",
+    manager: "Gestionnaire",
+    accountant: "Comptable",
+    agent: "Agent",
+    staff: "Personnel",
+  },
 };
 
 export const t: Strings = currentLang === "fr" ? fr : en;

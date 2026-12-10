@@ -7,6 +7,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { t } from "@/lib/i18n";
+import { isAdminRole, rolesForCaller, type Role } from "@/lib/roles";
+
+type Account = { id: string; email: string; name: string; avatarUrl: string; role: Role };
+
+const roleLabel = (role: Role) => t.roles[role] ?? role;
 
 // Reads a picture file as base64, for the server.
 function readFile(file: File): Promise<string> {
@@ -18,14 +23,27 @@ function readFile(file: File): Promise<string> {
   });
 }
 
-function StaffRow({ account, onSaved, onRemove }: { account: { id: string; email: string; name: string; avatarUrl: string; role: "admin" | "staff" }; onSaved: () => void; onRemove: (id: string) => void }) {
+function StaffRow({
+  account,
+  callerRole,
+  onSaved,
+  onRemove,
+}: {
+  account: Account;
+  callerRole: Role;
+  onSaved: () => void;
+  onRemove: (id: string) => void;
+}) {
   const [name, setName] = useState(account.name);
   const [file, setFile] = useState<File | null>(null);
+  const [role, setRole] = useState<Role>(account.role);
+  const editable = !isAdminRole(account.role);
+
   const save = useMutation({
     mutationFn: async () => {
       const avatar = file ? { data: await readFile(file), type: file.type } : undefined;
       const { data, error } = await supabase.functions.invoke("manage-staff", {
-        body: { action: "update", userId: account.id, name: name.trim(), avatar },
+        body: { action: "update", userId: account.id, name: name.trim(), avatar, role },
       });
       if (error) throw await functionError(error);
       if (data?.error) throw new Error(data.error);
@@ -33,10 +51,11 @@ function StaffRow({ account, onSaved, onRemove }: { account: { id: string; email
     onSuccess: () => {
       setFile(null);
       onSaved();
-      toast.success(t.saved);
+      toast.success(role !== account.role ? t.roleSaved : t.saved);
     },
     onError: (e) => toast.error(e.message),
   });
+
   return (
     <li className="space-y-3 p-3 text-sm">
       <div className="flex items-center justify-between gap-3">
@@ -48,28 +67,58 @@ function StaffRow({ account, onSaved, onRemove }: { account: { id: string; email
           <span className="truncate">{account.email}</span>
         </div>
         <span className="flex items-center gap-3">
-          <span className="rounded-full bg-muted px-2 py-0.5 text-xs capitalize">{account.role}</span>
-          {account.role === "staff" && (
-            <Button variant="ghost" size="sm" onClick={() => {
-              if (window.confirm(t.removeConfirm(account.email))) onRemove(account.id);
-            }}>
+          {!editable && (
+            <span className="rounded-full bg-muted px-2 py-0.5 text-xs">{roleLabel(account.role)}</span>
+          )}
+          {editable && (
+            <select
+              className="rounded-md border bg-background px-2 py-1 text-xs"
+              value={role}
+              onChange={(e) => setRole(e.target.value as Role)}
+              aria-label={t.roleLabel}
+            >
+              {rolesForCaller(callerRole).map((r) => (
+                <option key={r} value={r}>
+                  {roleLabel(r)}
+                </option>
+              ))}
+            </select>
+          )}
+          {editable && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                if (window.confirm(t.removeConfirm(account.email))) onRemove(account.id);
+              }}
+            >
               {t.remove}
             </Button>
           )}
         </span>
       </div>
-      {account.role === "staff" && (
+      {editable && (
         <form
           className="flex flex-wrap items-center gap-2"
           onSubmit={(e) => {
             e.preventDefault();
-            if (!name.trim()) { toast.error(t.enterName); return; }
+            if (!name.trim() && role === account.role) {
+              toast.error(t.enterName);
+              return;
+            }
             save.mutate();
           }}
         >
           <Input className="w-48" placeholder={t.nameField} value={name} onChange={(e) => setName(e.target.value)} />
-          <Input className="w-56" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-          <Button type="submit" size="sm" disabled={save.isPending}>{t.save}</Button>
+          <Input
+            className="w-56"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+          />
+          <Button type="submit" size="sm" disabled={save.isPending}>
+            {t.save}
+          </Button>
         </form>
       )}
     </li>
@@ -95,6 +144,7 @@ function Staff() {
   const qc = useQueryClient();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [newRole, setNewRole] = useState<Role>("staff");
 
   const accounts = useQuery({
     queryKey: ["staff_accounts"],
@@ -102,15 +152,19 @@ function Staff() {
       const { data, error } = await supabase.functions.invoke("manage-staff", { body: { action: "list" } });
       if (error) throw await functionError(error);
       if (data?.error) throw new Error(data.error);
-      return (data.accounts ?? []) as { id: string; email: string; name: string; avatarUrl: string; role: "admin" | "staff" }[];
+      return {
+        accounts: (data.accounts ?? []) as Account[],
+        me: (data.me?.role ?? "admin") as Role,
+      };
     },
   });
+  const callerRole = accounts.data?.me ?? "admin";
 
   // Creates the sign-in on the server. The staff member can sign in at once.
   const create = useMutation({
     mutationFn: async () => {
       const { data, error } = await supabase.functions.invoke("create-staff", {
-        body: { email: email.trim(), password },
+        body: { email: email.trim(), password, role: newRole },
       });
       if (error) throw await functionError(error);
       if (data?.error) throw new Error(data.error);
@@ -149,20 +203,54 @@ function Staff() {
         className="space-y-3 rounded-lg border bg-card p-5"
         onSubmit={(e) => {
           e.preventDefault();
-          if (!/^\S+@\S+\.\S+$/.test(email.trim())) { toast.error(t.validEmail); return; }
-          if (password.length < 8) { toast.error(t.passwordTooShort); return; }
+          if (!/^\S+@\S+\.\S+$/.test(email.trim())) {
+            toast.error(t.validEmail);
+            return;
+          }
+          if (password.length < 8) {
+            toast.error(t.passwordTooShort);
+            return;
+          }
           create.mutate();
         }}
       >
         <Input type="email" placeholder="name@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
-        <Input type="text" placeholder={t.passwordPlaceholder} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
-        <Button type="submit" className="w-full" disabled={create.isPending}>{t.createStaffAccount}</Button>
+        <Input
+          type="text"
+          placeholder={t.passwordPlaceholder}
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          autoComplete="new-password"
+        />
+        <label className="flex items-center gap-2 text-sm text-muted-foreground">
+          {t.roleLabel}
+          <select
+            className="rounded-md border bg-background px-2 py-1 text-sm text-foreground"
+            value={newRole}
+            onChange={(e) => setNewRole(e.target.value as Role)}
+          >
+            {rolesForCaller(callerRole).map((r) => (
+              <option key={r} value={r}>
+                {roleLabel(r)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <Button type="submit" className="w-full" disabled={create.isPending}>
+          {t.createStaffAccount}
+        </Button>
       </form>
       <ul className="divide-y rounded-lg border bg-card">
-        {(accounts.data ?? []).map((a) => (
-          <StaffRow key={a.id} account={a} onRemove={(id) => remove.mutate(id)} onSaved={() => qc.invalidateQueries({ queryKey: ["staff_accounts"] })} />
+        {(accounts.data?.accounts ?? []).map((a) => (
+          <StaffRow
+            key={a.id}
+            account={a}
+            callerRole={callerRole}
+            onRemove={(id) => remove.mutate(id)}
+            onSaved={() => qc.invalidateQueries({ queryKey: ["staff_accounts"] })}
+          />
         ))}
-        {accounts.isSuccess && accounts.data.length === 0 && (
+        {accounts.isSuccess && accounts.data.accounts.length === 0 && (
           <li className="p-4 text-sm text-muted-foreground">{t.noStaffYet}</li>
         )}
         {accounts.isError && <li className="p-4 text-sm text-destructive">{(accounts.error as Error).message}</li>}

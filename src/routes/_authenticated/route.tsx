@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Users, LayoutDashboard, Package, ShoppingCart, Receipt, LogOut } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { t } from "@/lib/i18n";
+import { isAdminRole } from "@/lib/roles";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
@@ -11,7 +12,7 @@ export const Route = createFileRoute("/_authenticated")({
     if (!data.user) throw redirect({ to: "/auth" });
     const { data: isStaff } = await supabase.rpc("claim_staff_invite");
     const { data: roles } = await supabase.from("user_roles").select("role").eq("user_id", data.user.id);
-    const isAdmin = (roles ?? []).some((r) => r.role === "admin");
+    const isAdmin = (roles ?? []).some((r) => isAdminRole(r.role));
     return { user: data.user, isStaff: isStaff === true, isAdmin };
   },
   component: Layout,

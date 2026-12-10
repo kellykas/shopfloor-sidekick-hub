@@ -1,5 +1,5 @@
-// Lists staff accounts and removes one. Only a signed-in admin can call this.
-// The service key stays on the server.
+// Lists staff accounts, sets their role, name and picture, and removes one.
+// Only a signed-in admin or super admin can call this. The service key stays on the server.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const corsHeaders = {
@@ -13,6 +13,13 @@ const json = (body: unknown, status = 200) =>
     status,
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
+
+// Roles from most to least power.
+const ROLES = ["superadmin", "admin", "manager", "accountant", "agent", "staff"] as const;
+type Role = (typeof ROLES)[number];
+const isRole = (v: unknown): v is Role => typeof v === "string" && (ROLES as readonly string[]).includes(v);
+const isAdminRole = (v: unknown) => v === "superadmin" || v === "admin";
+const topRole = (roles: string[]): Role => ROLES.find((r) => roles.includes(r)) ?? "staff";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -30,7 +37,7 @@ Deno.serve(async (req) => {
 
   const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 
-  let body: { action?: unknown; userId?: unknown; name?: unknown; avatar?: unknown };
+  let body: { action?: unknown; userId?: unknown; name?: unknown; avatar?: unknown; role?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -54,38 +61,37 @@ Deno.serve(async (req) => {
     return json({ names });
   }
 
-  // 2. Only admins may manage staff.
-  const { data: adminRoles, error: roleErr } = await admin
+  // 2. Only admins and super admins may manage staff.
+  const { data: callerRoles, error: roleErr } = await admin
     .from("user_roles")
     .select("role")
-    .eq("user_id", userData.user.id)
-    .eq("role", "admin");
+    .eq("user_id", userData.user.id);
   if (roleErr) return json({ error: "Could not check permissions" }, 500);
-  if (!adminRoles || adminRoles.length === 0) return json({ error: "Only admins can manage staff" }, 403);
+  const callerRole = topRole((callerRoles ?? []).map((r) => r.role));
+  if (!isAdminRole(callerRole)) return json({ error: "Only admins can manage staff" }, 403);
+  const isSuperadmin = callerRole === "superadmin";
 
-  // 3. List every account that has a role, with its role (admin or staff).
+  // 3. List every account that has a role, with its job role.
   if (body.action === "list") {
-    const { data: roleRows, error: roleRowsErr } = await admin
-      .from("user_roles")
-      .select("user_id, role");
+    const { data: roleRows, error: roleRowsErr } = await admin.from("user_roles").select("user_id, role");
     if (roleRowsErr) return json({ error: roleRowsErr.message }, 500);
-    const isAdmin = new Set((roleRows ?? []).filter((r) => r.role === "admin").map((r) => r.user_id));
-    const isStaff = new Set((roleRows ?? []).filter((r) => r.role === "staff").map((r) => r.user_id));
+    const rolesOf = new Map<string, string[]>();
+    for (const r of roleRows ?? []) rolesOf.set(r.user_id, [...(rolesOf.get(r.user_id) ?? []), r.role]);
 
     const { data: list, error: listErr } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
     if (listErr) return json({ error: listErr.message }, 500);
 
     const accounts = list.users
-      .filter((u) => isAdmin.has(u.id) || isStaff.has(u.id))
+      .filter((u) => rolesOf.has(u.id))
       .map((u) => ({
         id: u.id,
         email: u.email ?? "",
         name: (u.user_metadata?.full_name as string | undefined) ?? "",
         avatarUrl: (u.user_metadata?.avatar_url as string | undefined) ?? "",
-        role: isAdmin.has(u.id) ? "admin" : "staff",
+        role: topRole(rolesOf.get(u.id) ?? []),
       }))
       .sort((a, b) => a.email.localeCompare(b.email));
-    return json({ accounts });
+    return json({ accounts, me: { role: callerRole } });
   }
 
   // 4. Remove one staff account.
@@ -99,7 +105,7 @@ Deno.serve(async (req) => {
       .select("role")
       .eq("user_id", targetId);
     if (targetErr) return json({ error: targetErr.message }, 500);
-    if (targetRoles?.some((r) => r.role === "admin")) {
+    if (targetRoles?.some((r) => isAdminRole(r.role))) {
       return json({ error: "Admin accounts cannot be removed here" }, 403);
     }
 
@@ -108,20 +114,48 @@ Deno.serve(async (req) => {
     return json({ ok: true });
   }
 
-  // 5. Set a staff member's name and picture. The picture is a small JPEG, PNG or WebP as base64.
+  // 5. Set a staff member's role, name and picture. The picture is a small JPEG, PNG or WebP as base64.
   if (body.action === "update") {
     const targetId = typeof body.userId === "string" ? body.userId : "";
     const name = typeof body.name === "string" ? body.name.trim().slice(0, 80) : "";
     const avatar = body.avatar as { data?: unknown; type?: unknown } | undefined;
     if (!targetId) return json({ error: "Missing user" }, 400);
-    if (!name) return json({ error: "Enter a name" }, 400);
 
     const { data: targetRoles, error: targetErr } = await admin
       .from("user_roles")
       .select("role")
       .eq("user_id", targetId);
     if (targetErr) return json({ error: targetErr.message }, 500);
-    if (!targetRoles?.some((r) => r.role === "staff")) return json({ error: "Only staff accounts can be edited here" }, 403);
+    if (!targetRoles || targetRoles.length === 0) return json({ error: "Account not found" }, 404);
+
+    // Only a super admin may change an admin or super admin account.
+    if (targetRoles.some((r) => isAdminRole(r.role)) && !isSuperadmin) {
+      return json({ error: "Only a super admin can edit an admin account" }, 403);
+    }
+
+    // Change the role first, if a new one is given.
+    if (body.role !== undefined) {
+      if (!isRole(body.role)) return json({ error: "Unknown role" }, 400);
+      if (targetId === userData.user.id) return json({ error: "You cannot change your own role" }, 400);
+      if (isAdminRole(body.role) && !isSuperadmin) {
+        return json({ error: "Only a super admin can give the admin role" }, 403);
+      }
+
+      const { error: clearErr } = await admin
+        .from("user_roles")
+        .delete()
+        .eq("user_id", targetId)
+        .neq("role", "staff");
+      if (clearErr) return json({ error: clearErr.message }, 500);
+
+      // Every staff member keeps the staff role, so they can open the shop pages.
+      const rows: { user_id: string; role: Role }[] = [{ user_id: targetId, role: "staff" }];
+      if (body.role !== "staff") rows.push({ user_id: targetId, role: body.role });
+      const { error: roleInsErr } = await admin
+        .from("user_roles")
+        .upsert(rows, { onConflict: "user_id,role", ignoreDuplicates: true });
+      if (roleInsErr) return json({ error: roleInsErr.message }, 500);
+    }
 
     const { data: target, error: getErr } = await admin.auth.admin.getUserById(targetId);
     if (getErr || !target.user) return json({ error: "Account not found" }, 404);
@@ -148,7 +182,11 @@ Deno.serve(async (req) => {
     }
 
     const { error: updErr } = await admin.auth.admin.updateUserById(targetId, {
-      user_metadata: { ...target.user.user_metadata, full_name: name, avatar_url: avatarUrl },
+      user_metadata: {
+        ...target.user.user_metadata,
+        full_name: name || ((target.user.user_metadata?.full_name as string | undefined) ?? ""),
+        avatar_url: avatarUrl,
+      },
     });
     if (updErr) return json({ error: updErr.message }, 500);
     return json({ ok: true });
