@@ -4,15 +4,15 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { t } from "@/lib/i18n";
+import { currentLang, setLang, t } from "@/lib/i18n";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({
     meta: [
-      { title: "Sign in — Counter" },
-      { name: "description", content: "Staff sign in for Counter store manager." },
-      { property: "og:title", content: "Sign in — Counter" },
-      { property: "og:description", content: "Staff sign in for Counter store manager." },
+      { title: t.signInTitle },
+      { name: "description", content: t.signInDescription },
+      { property: "og:title", content: t.signInTitle },
+      { property: "og:description", content: t.signInDescription },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -105,6 +105,14 @@ function AuthPage() {
 
         {error && <p className="mt-3 text-sm text-destructive">{error}</p>}
         {notice && <p className="mt-3 text-sm text-muted-foreground">{notice}</p>}
+
+        <button
+          type="button"
+          onClick={() => setLang(currentLang === "fr" ? "en" : "fr")}
+          className="mt-6 block w-full text-center text-sm text-muted-foreground underline"
+        >
+          {currentLang === "fr" ? "English" : "Français"}
+        </button>
 
         <button
           type="button"

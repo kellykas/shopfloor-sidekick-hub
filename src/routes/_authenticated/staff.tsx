@@ -199,7 +199,7 @@ function Staff() {
   return (
     <div className="max-w-xl space-y-6">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight">Staff</h1>
+        <h1 className="text-3xl font-bold tracking-tight">{t.staff}</h1>
         <p className="text-sm text-muted-foreground">{t.staffIntro}</p>
       </div>
       <form

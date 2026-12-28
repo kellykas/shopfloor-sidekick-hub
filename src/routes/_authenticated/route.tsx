@@ -2,7 +2,7 @@ import { createFileRoute, Link, Outlet, redirect, useNavigate, useRouteContext }
 import { useState } from "react";
 import { Users, LayoutDashboard, Package, ShoppingCart, Receipt, LogOut } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { t } from "@/lib/i18n";
+import { currentLang, setLang, t } from "@/lib/i18n";
 import { clearGate, loadGate } from "@/lib/session";
 
 export const Route = createFileRoute("/_authenticated")({
@@ -67,7 +67,13 @@ function Layout() {
             </Link>
           ))}
         </nav>
-        <button onClick={signOut} className="mx-3 mb-4 mt-auto flex items-center gap-3 rounded-md px-3 py-2 text-sm text-sidebar-foreground/70 hover:bg-sidebar-accent">
+        <button
+          onClick={() => setLang(currentLang === "fr" ? "en" : "fr")}
+          className="mx-3 mt-auto flex items-center gap-3 rounded-md px-3 py-2 text-sm text-sidebar-foreground/70 hover:bg-sidebar-accent"
+        >
+          {currentLang === "fr" ? "English" : "Français"}
+        </button>
+        <button onClick={signOut} className="mx-3 mb-4 mt-2 flex items-center gap-3 rounded-md px-3 py-2 text-sm text-sidebar-foreground/70 hover:bg-sidebar-accent">
           <LogOut className="size-4" /> {t.signOut}
         </button>
       </aside>

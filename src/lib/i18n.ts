@@ -1,11 +1,38 @@
-// Small translation helper. French when the phone or browser language is French; English otherwise.
+// Small translation helper. A saved choice wins. Otherwise French when the phone or browser language is French; English otherwise.
 export type Lang = "en" | "fr";
 
+const LANG_KEY = "counter-lang";
+
+function savedLang(): Lang | null {
+  try {
+    const v = typeof window !== "undefined" ? window.localStorage.getItem(LANG_KEY) : null;
+    return v === "en" || v === "fr" ? v : null;
+  } catch {
+    return null;
+  }
+}
+
 export const currentLang: Lang =
-  typeof navigator !== "undefined" && navigator.language.toLowerCase().startsWith("fr") ? "fr" : "en";
+  savedLang() ??
+  (typeof navigator !== "undefined" && navigator.language.toLowerCase().startsWith("fr") ? "fr" : "en");
+
+// Save the language and reload, so every page shows it.
+export function setLang(lang: Lang) {
+  try {
+    window.localStorage.setItem(LANG_KEY, lang);
+  } catch {
+    // Storage is blocked; the reload still applies the browser language.
+  }
+  window.location.reload();
+}
 
 const en = {
   staffOnly: "Staff only",
+  signInTitle: "Sign in — Counter",
+  signInDescription: "Staff sign in for Counter store manager.",
+  pageNotFound: "Page not found",
+  pageNotFoundText: "The page you're looking for doesn't exist or has been moved.",
+  goHome: "Go home",
   tagline: "Stock, checkout and sales for your shop.",
   email: "Email",
   password: "Password",
@@ -120,6 +147,11 @@ export type Strings = typeof en;
 
 const fr: Strings = {
   staffOnly: "Personnel uniquement",
+  signInTitle: "Connexion — Counter",
+  signInDescription: "Connexion du personnel pour le gestionnaire de la boutique Counter.",
+  pageNotFound: "Page introuvable",
+  pageNotFoundText: "La page que vous cherchez n'existe pas ou a été déplacée.",
+  goHome: "Retour à l'accueil",
   tagline: "Stock, caisse et ventes pour votre boutique.",
   email: "E-mail",
   password: "Mot de passe",
