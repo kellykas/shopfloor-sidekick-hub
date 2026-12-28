@@ -10,6 +10,35 @@ export type CartLine = { product: Product; quantity: number };
 export const formatMoney = (n: number) =>
   new Intl.NumberFormat(locale, { style: "currency", currency: locale === "fr-FR" ? "EUR" : "USD" }).format(n);
 
+type ExchangeRateClient = {
+  from: (table: "exchange_rates") => {
+    select: (cols: string) => {
+      order: (col: string, opts: { ascending: boolean }) => {
+        limit: (n: number) => Promise<{ data: { fc_per_usd: number; created_at: string }[] | null; error: Error | null }>;
+      };
+    };
+  };
+};
+
+// Latest USD to FC rate. Staff can read it. Only admins can insert a new row (enforced in the database).
+export const exchangeRateQuery = queryOptions({
+  queryKey: ["exchange_rate"],
+  queryFn: async () => {
+    // The generated types do not list this table yet, so the result is typed here.
+    const { data, error } = await (supabase as unknown as ExchangeRateClient)
+      .from("exchange_rates")
+      .select("fc_per_usd, created_at")
+      .order("created_at", { ascending: false })
+      .limit(1);
+    if (error) throw error;
+    return data?.[0] ?? null;
+  },
+});
+
+// FC amount for a USD amount, or null when no rate is set.
+export const formatFc = (usd: number, fcPerUsd: number | null | undefined) =>
+  fcPerUsd ? `${new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(usd * fcPerUsd)} FC` : null;
+
 export const cartTotal = (lines: CartLine[]) =>
   lines.reduce((sum, l) => sum + Number(l.product.price) * l.quantity, 0);
 

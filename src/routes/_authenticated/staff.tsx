@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { t } from "@/lib/i18n";
 import { isAdminRole, rolesForCaller, type Role } from "@/lib/roles";
+import { exchangeRateQuery } from "@/lib/store";
 
 type Account = { id: string; email: string; name: string; avatarUrl: string; role: Role };
 
@@ -142,6 +143,55 @@ async function functionError(error: { message: string; context?: unknown }) {
   return new Error(body?.error ?? error.message);
 }
 
+// Admin only: sets the USD to FC rate. The database also blocks non-admins.
+function ExchangeRateForm() {
+  const qc = useQueryClient();
+  const [rate, setRate] = useState("");
+  const current = useQuery(exchangeRateQuery);
+
+  const save = useMutation({
+    mutationFn: async () => {
+      const value = Number(rate);
+      const { data: userData } = await supabase.auth.getUser();
+      // The generated types do not list this table yet.
+      const { error } = await (supabase as unknown as { from: (t: string) => { insert: (row: object) => Promise<{ error: Error | null }> } })
+        .from("exchange_rates")
+        .insert({ fc_per_usd: value, set_by: userData.user?.id ?? null });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["exchange_rate"] });
+      setRate("");
+      toast.success(t.rateSaved);
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  return (
+    <form
+      className="space-y-3 rounded-lg border bg-card p-5"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const value = Number(rate);
+        if (!(value > 0)) {
+          toast.error(t.rateInvalid);
+          return;
+        }
+        save.mutate();
+      }}
+    >
+      <h2 className="font-semibold">{t.exchangeRate}</h2>
+      <p className="text-sm text-muted-foreground">
+        {current.data ? t.currentRate(Number(current.data.fc_per_usd)) : t.noRateSet}
+      </p>
+      <div className="flex gap-2">
+        <Input type="number" min="0" step="any" placeholder={t.newRatePlaceholder} value={rate} onChange={(e) => setRate(e.target.value)} />
+        <Button type="submit" disabled={save.isPending}>{t.saveRate}</Button>
+      </div>
+    </form>
+  );
+}
+
 function Staff() {
   const qc = useQueryClient();
   const [email, setEmail] = useState("");
@@ -202,6 +252,7 @@ function Staff() {
         <h1 className="text-3xl font-bold tracking-tight">{t.staff}</h1>
         <p className="text-sm text-muted-foreground">{t.staffIntro}</p>
       </div>
+      <ExchangeRateForm />
       <form
         className="space-y-3 rounded-lg border bg-card p-5"
         onSubmit={(e) => {

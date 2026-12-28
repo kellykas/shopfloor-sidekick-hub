@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { formatMoney, isLowStock, productsQuery, type Product } from "@/lib/store";
+import { exchangeRateQuery, formatFc, formatMoney, isLowStock, productsQuery, type Product } from "@/lib/store";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -23,6 +23,8 @@ const empty: Form = { name: "", sku: "", category: "General", price: "", cost: "
 function Inventory() {
   const qc = useQueryClient();
   const products = useQuery(productsQuery).data ?? [];
+  const rateRow = useQuery(exchangeRateQuery).data;
+  const fcRate = rateRow ? Number(rateRow.fc_per_usd) : null;
   const { q: initialQ } = Route.useSearch();
   const [q, setQ] = useState(initialQ);
   const [editing, setEditing] = useState<Product | "new" | null>(null);
@@ -86,7 +88,7 @@ function Inventory() {
               <tr key={p.id} onClick={() => open(p)} className="cursor-pointer hover:bg-muted/50">
                 <td className="p-3"><p className="font-medium">{p.name}</p>{p.sku && <p className="font-mono text-xs text-muted-foreground">{p.sku}</p>}</td>
                 <td className="p-3">{p.category}</td>
-                <td className="p-3 text-right font-mono">{formatMoney(Number(p.price))}</td>
+                <td className="p-3 text-right font-mono">{formatMoney(Number(p.price))}{fcRate && <span className="block text-xs text-muted-foreground">{formatFc(Number(p.price), fcRate)}</span>}</td>
                 <td className="p-3 text-right font-mono text-muted-foreground">{formatMoney(Number(p.cost))}</td>
                 <td className="p-3 text-right font-mono">{isLowStock(p) ? <Badge variant="destructive">{p.stock}</Badge> : p.stock}</td>
               </tr>

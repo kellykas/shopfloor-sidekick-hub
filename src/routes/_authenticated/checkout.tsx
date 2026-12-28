@@ -4,7 +4,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Minus, Plus, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { cartTotal, formatMoney, productsQuery, type CartLine, type Product } from "@/lib/store";
+import { cartTotal, exchangeRateQuery, formatFc, formatMoney, productsQuery, type CartLine, type Product } from "@/lib/store";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { t } from "@/lib/i18n";
@@ -19,6 +19,8 @@ const methods = ["cash", "card", "mobile money"] as const;
 function Checkout() {
   const qc = useQueryClient();
   const products = useQuery(productsQuery).data ?? [];
+  const rateRow = useQuery(exchangeRateQuery).data;
+  const fcRate = rateRow ? Number(rateRow.fc_per_usd) : null;
   const [q, setQ] = useState("");
   const [cart, setCart] = useState<CartLine[]>([]);
   const [method, setMethod] = useState<string>("cash");
@@ -65,6 +67,7 @@ function Checkout() {
               className="rounded-lg border bg-card p-4 text-left transition hover:border-primary disabled:opacity-40">
               <p className="line-clamp-2 font-medium">{p.name}</p>
               <p className="mt-2 font-mono text-lg">{formatMoney(Number(p.price))}</p>
+              {formatFc(Number(p.price), fcRate) && <p className="font-mono text-xs text-muted-foreground">{formatFc(Number(p.price), fcRate)}</p>}
               <p className="font-mono text-xs text-muted-foreground">{t.inStockCount(p.stock)}</p>
             </button>
           ))}
@@ -96,7 +99,7 @@ function Checkout() {
         </div>
         <div className="mt-4 flex items-baseline justify-between border-t pt-4">
           <span className="text-sm text-muted-foreground">{t.total}</span>
-          <span className="font-mono text-3xl font-semibold">{formatMoney(total)}</span>
+          <span className="text-right"><span className="block font-mono text-3xl font-semibold">{formatMoney(total)}</span>{formatFc(total, fcRate) && <span className="block font-mono text-sm text-muted-foreground">{formatFc(total, fcRate)}</span>}</span>
         </div>
         <Button size="lg" className="mt-4 w-full" disabled={cart.length === 0 || pay.isPending} onClick={() => pay.mutate()}>{t.completeSale}</Button>
       </aside>
