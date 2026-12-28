@@ -6,8 +6,9 @@ import { locale } from "@/lib/i18n";
 export type Product = Database["public"]["Tables"]["products"]["Row"];
 export type CartLine = { product: Product; quantity: number };
 
+// French shows euros. English shows US dollars.
 export const formatMoney = (n: number) =>
-  new Intl.NumberFormat(locale, { style: "currency", currency: "USD" }).format(n);
+  new Intl.NumberFormat(locale, { style: "currency", currency: locale === "fr-FR" ? "EUR" : "USD" }).format(n);
 
 export const cartTotal = (lines: CartLine[]) =>
   lines.reduce((sum, l) => sum + Number(l.product.price) * l.quantity, 0);

@@ -20,15 +20,11 @@ export const Route = createFileRoute("/auth")({
   component: AuthPage,
 });
 
-type Mode = "signin" | "signup";
-
 function AuthPage() {
   const navigate = useNavigate();
-  const [mode, setMode] = useState<Mode>("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -40,28 +36,14 @@ function AuthPage() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    setNotice(null);
     setBusy(true);
     try {
-      if (mode === "signin") {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
-        if (error) {
-          setError(t.wrongLogin);
-          return;
-        }
-        navigate({ to: "/dashboard", replace: true });
-      } else {
-        const { data, error } = await supabase.auth.signUp({ email, password });
-        if (error) {
-          setError(error.message);
-          return;
-        }
-        if (data.session) {
-          navigate({ to: "/dashboard", replace: true });
-        } else {
-          setNotice(t.checkEmail);
-        }
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) {
+        setError(t.wrongLogin);
+        return;
       }
+      navigate({ to: "/dashboard", replace: true });
     } finally {
       setBusy(false);
     }
@@ -91,20 +73,18 @@ function AuthPage() {
             <Input
               id="password"
               type="password"
-              autoComplete={mode === "signin" ? "current-password" : "new-password"}
+              autoComplete="current-password"
               required
-              minLength={6}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
           </div>
           <Button className="w-full" size="lg" type="submit" disabled={busy}>
-            {busy ? t.pleaseWait : mode === "signin" ? t.signIn : t.createAccount}
+            {busy ? t.pleaseWait : t.signIn}
           </Button>
         </form>
 
         {error && <p className="mt-3 text-sm text-destructive">{error}</p>}
-        {notice && <p className="mt-3 text-sm text-muted-foreground">{notice}</p>}
 
         <button
           type="button"
@@ -114,17 +94,6 @@ function AuthPage() {
           {currentLang === "fr" ? "English" : "Français"}
         </button>
 
-        <button
-          type="button"
-          className="mt-6 w-full text-sm font-medium text-primary underline"
-          onClick={() => {
-            setMode(mode === "signin" ? "signup" : "signin");
-            setError(null);
-            setNotice(null);
-          }}
-        >
-          {mode === "signin" ? t.newHere : t.haveAccount}
-        </button>
       </div>
     </main>
   );
