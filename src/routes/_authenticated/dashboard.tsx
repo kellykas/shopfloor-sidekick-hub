@@ -11,9 +11,9 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
 
 function Stat({ label, value, fc, hint }: { label: string; value: string; fc?: string | null; hint?: string }) {
   return (
-    <div className="rounded-lg border bg-card p-5">
+    <div className="min-w-0 rounded-lg border bg-card p-5">
       <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">{label}</p>
-      <p className="mt-2 font-mono text-2xl font-semibold xl:text-3xl">{value}</p>
+      <p className="mt-2 break-words font-mono text-xl font-semibold xl:text-2xl 2xl:text-3xl">{value}</p>
       {fc && <p className="font-mono text-xs text-muted-foreground">{fc}</p>}
       {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
     </div>
