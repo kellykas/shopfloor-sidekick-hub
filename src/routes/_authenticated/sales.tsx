@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { formatMoney, salesQuery } from "@/lib/store";
+import { exchangeRateQuery, formatFc, formatMoney, salesQuery } from "@/lib/store";
 import { locale, t } from "@/lib/i18n";
 import { supabase } from "@/integrations/supabase/client";
 import { Input } from "@/components/ui/input";
@@ -18,6 +18,8 @@ const todayKey = () => new Date().toLocaleDateString("en-CA");
 
 function Sales() {
   const sales = useQuery(salesQuery).data ?? [];
+  const rateRow = useQuery(exchangeRateQuery).data;
+  const fcRate = rateRow ? Number(rateRow.fc_per_usd) : null;
   const me = useQuery({
     queryKey: ["current_user_id"],
     // Reads the saved session, not the network.
@@ -50,7 +52,7 @@ function Sales() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <h1 className="text-3xl font-bold tracking-tight">{t.salesHistory}</h1>
-        <p className="font-mono text-sm text-muted-foreground">{t.salesSummary(sales.length, formatMoney(total))}</p>
+        <p className="font-mono text-sm text-muted-foreground">{t.salesSummary(sales.length, formatMoney(total))}{formatFc(total, fcRate) && ` · ${formatFc(total, fcRate)}`}</p>
       </header>
 
       <section className="space-y-6">
@@ -97,6 +99,7 @@ function Sales() {
                   </div>
                   <div className="text-right">
                     <p className="font-mono text-2xl font-semibold">{formatMoney(staffTotal)}</p>
+                    {formatFc(staffTotal, fcRate) && <p className="font-mono text-xs text-muted-foreground">{formatFc(staffTotal, fcRate)}</p>}
                     <p className="text-xs text-muted-foreground">{t.salesCount(list.length)}</p>
                   </div>
                 </div>
@@ -117,7 +120,7 @@ function Sales() {
           <details key={s.id} className="rounded-lg border bg-card p-4">
             <summary className="flex cursor-pointer justify-between gap-4 text-sm">
               <span>{new Date(s.created_at).toLocaleString(locale)} <span className="ml-2 capitalize text-muted-foreground">{s.payment_method}</span></span>
-              <span className="font-mono font-semibold">{formatMoney(Number(s.total))}</span>
+              <span className="text-right"><span className="block font-mono font-semibold">{formatMoney(Number(s.total))}</span>{formatFc(Number(s.total), fcRate) && <span className="block font-mono text-xs text-muted-foreground">{formatFc(Number(s.total), fcRate)}</span>}</span>
             </summary>
             <ul className="mt-3 space-y-1 border-t pt-3 text-sm">
               {s.sale_items.map((i) => (

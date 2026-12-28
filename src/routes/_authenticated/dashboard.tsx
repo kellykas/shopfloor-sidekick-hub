@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { formatMoney, isLowStock, latestSalesQuery, productsQuery, recentSalesQuery, todaySalesQuery } from "@/lib/store";
+import { exchangeRateQuery, formatFc, formatMoney, isLowStock, latestSalesQuery, productsQuery, recentSalesQuery, todaySalesQuery } from "@/lib/store";
 import { Button } from "@/components/ui/button";
 import { locale, t } from "@/lib/i18n";
 
@@ -9,11 +9,12 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
   component: Dashboard,
 });
 
-function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
+function Stat({ label, value, fc, hint }: { label: string; value: string; fc?: string | null; hint?: string }) {
   return (
     <div className="rounded-lg border bg-card p-5">
       <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">{label}</p>
       <p className="mt-2 font-mono text-2xl font-semibold xl:text-3xl">{value}</p>
+      {fc && <p className="font-mono text-xs text-muted-foreground">{fc}</p>}
       {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
     </div>
   );
@@ -35,6 +36,8 @@ function last7Days(sales: { created_at: string; total: number | string }[]) {
 
 function Dashboard() {
   const products = useQuery(productsQuery).data ?? [];
+  const rateRow = useQuery(exchangeRateQuery).data;
+  const fcRate = rateRow ? Number(rateRow.fc_per_usd) : null;
   const todays = useQuery(todaySalesQuery).data ?? [];
   const latest = useQuery(latestSalesQuery).data ?? [];
   const weekSales = useQuery(recentSalesQuery).data ?? [];
@@ -62,10 +65,10 @@ function Dashboard() {
         <Button asChild size="lg"><Link to="/checkout">{t.newSale}</Link></Button>
       </header>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label={t.revenueToday} value={formatMoney(revenue)} />
+        <Stat label={t.revenueToday} value={formatMoney(revenue)} fc={formatFc(revenue, fcRate)} />
         <Stat label={t.salesToday} value={String(todays.length)} />
         <Stat label={t.products} value={String(products.length)} />
-        <Stat label={t.stockValue} value={formatMoney(stockValue)} hint={t.atCostPrice} />
+        <Stat label={t.stockValue} value={formatMoney(stockValue)} fc={formatFc(stockValue, fcRate)} hint={t.atCostPrice} />
       </div>
       <section className="grid gap-6 lg:grid-cols-2">
         <div className="rounded-lg border bg-card p-5">
@@ -119,7 +122,7 @@ function Dashboard() {
               {latest.map((s) => (
                 <li key={s.id} className="flex justify-between py-2 text-sm">
                   <span className="text-muted-foreground">{new Date(s.created_at).toLocaleString(locale)} · {s.payment_method}</span>
-                  <span className="font-mono">{formatMoney(Number(s.total))}</span>
+                  <span className="text-right"><span className="block font-mono">{formatMoney(Number(s.total))}</span>{formatFc(Number(s.total), fcRate) && <span className="block font-mono text-xs text-muted-foreground">{formatFc(Number(s.total), fcRate)}</span>}</span>
                 </li>
               ))}
             </ul>

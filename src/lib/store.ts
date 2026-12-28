@@ -8,7 +8,7 @@ export type CartLine = { product: Product; quantity: number };
 
 // French shows euros. English shows US dollars.
 export const formatMoney = (n: number) =>
-  new Intl.NumberFormat(locale, { style: "currency", currency: locale === "fr-FR" ? "EUR" : "USD" }).format(n);
+  new Intl.NumberFormat(locale, { style: "currency", currency: "USD" }).format(n);
 
 type ExchangeRateClient = {
   from: (table: "exchange_rates") => {
